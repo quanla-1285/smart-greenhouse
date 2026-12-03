@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Dashboard giám s và điều khiển Smart Greenhouse - Nhà kính thông minh AI chạy trên ESP32 thật" />
+  <title>Smart Greenhouse · Nhà kính thông minh AI</title>
+
+  <!-- ============================================================
+       CDN: TailwindCSS (UI), Chart.js (biểu đồ), Lucide (icon)
+       Firebase JS SDK v10 modular chỉ nạp bên trong <script type="module">
+       ============================================================ -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Cấu hình Tailwind: bật Dark Mode bằng class trên <html>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            agri: {
+              50: '#f0fdf4', 100: '#dcfce7', 400: '#4ade80',
+              500: '#22c55e', 600: '#16a34a', 700: '#15803d'
+            }
+          }
+        }
+      }
+    };
+    // Áp dụng theme ngay để tránh nháy sáng khi tải trang
+    try {
+      if (localStorage.getItem('sg.theme') === 'light') document.documentElement.classList.remove('dark');
+    } catch (_) { /* localStorage có thể bị chặn ở chế độ riêng tư */ }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+
+  <style>
+    /* ===== Các tinh chỉnh nhỏ không làm được bằng utility class ===== */
+    html { scroll-behavior: smooth; }
+    body { -webkit-font-smoothing: antialiased; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    ::-webkit-scrollbar { width: 9px; height: 9px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #94a3b8aa; border-radius: 999px; }
+    .fade-in { animation: fadeIn .22s ease-out both; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    .pulse-dot { animation: pulseDot 1.6s ease-in-out infinite; }
+    @keyframes pulseDot { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+    select option { color: #0f172a; background: #ffffff; }
+    .dark select option { color: #e2e8f0; background: #0f172a; }
+  </style>
+</head>
+
+<body class="min-h-screen bg-slate-100 text-slate-800 transition-colors duration-300 dark:bg-slate-950 dark:text-slate-100">
+
+  <!-- ============================================================
+       HEADER: tiêu đề, trạng thái ESP32, RSSI, theme, cài đặt Cloud
+       ============================================================ -->
+  <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/85 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/85">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
+      <div class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+        <i data-lucide="leaf" class="h-5 w-5"></i>
+      </div>
+
+      <div class="min-w-0 flex-1">
+        <h1 class="truncate text-base font-bold tracking-tight sm:text-lg">
+          Smart Greenhouse <span class="text-emerald-600 dark:text-emerald-400">· Nhà kính thông minh AI</span>
+        </h1>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 sm:text-xs">
+          ESP32 thật · Firebase RTDB · ThingSpeak <span class="hidden sm:inline">· Không dùng ESP32-CAM</span>
+        </p>
+      </div>
+
+      <!-- Heartbeat / RSSI -->
+      <div id="statusPill" class="flex items-center gap-2 rounded-full border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
+        <span id="statusDot" class="h-2 w-2 rounded-full bg-slate-400"></span>
+        <span id="statusText">Đang kiểm tra…</span>
+      </div>
+      <div class="flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+        <i data-lucide="wifi" class="h-3.5 w-3.5"></i>
+        <span id="rssiText">— dBm</span>
+      </div>
+
+      <button id="themeToggle" type="button" title="Đổi Dark / Light mode"
+        class="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+        <i id="iconMoon" data-lucide="moon" class="h-4 w-4"></i>
+        <i id="iconSun" data-lucide="sun" class="hidden h-4 w-4"></i>
+      </button>
+      <button id="settingsBtn" type="button"
+        class="flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700 sm:text-sm">
+        <i data-lucide="settings" class="h-4 w-4"></i>
+        <span class="hidden sm:inline">Cài đặt Cloud</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ============================================================
+       MAIN: banner cảnh báo + 3 tab (Tổng quan / Hiệu chuẩn / Lịch sử)
+       ============================================================ -->
+  <main class="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
+
+    <!-- Cảnh báo cấu hình / mất kết nối phần cứng -->
+    <div id="configBanner" class="hidden flex-wrap items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+      <i data-lucide="alert-triangle" class="h-4 w-4 shrink-0"></i>
+      <span id="configBannerText" class="font-medium"></span>
+      <button type="button" id="openSettingsFromBanner" class="ml-auto underline underline-offset-2 hover:opacity-80">Mở cài đặt →</button>
+    </div>
+
+    <div id="offlineBanner" class="hidden flex-wrap items-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
+      <i data-lucide="wifi-off" class="h-4 w-4 shrink-0 pulse-dot"></i>
+      <span>Mất kết nối phần cứng — ESP32 không cập nhật <code>last_seen</code> trong 10 giây.</span>
+      <span id="lastSeenText" class="ml-auto text-xs font-normal opacity-80"></span>
+    </div>
+
+    <!-- Thanh tab -->
+    <nav class="flex gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
+      <button type="button" data-tab="overview" class="tab-btn flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition sm:text-sm">
+        <i data-lucide="layout-dashboard" class="h-4 w-4"></i><span>Tổng quan</span>
+      </button>
+      <button type="button" data-tab="calibration" class="tab-btn flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition sm:text-sm">
+        <i data-lucide="sliders-horizontal" class="h-4 w-4"></i><span>Hiệu chuẩn cảm biến</span>
+      </button>
+      <button type="button" data-tab="history" class="tab-btn flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition sm:text-sm">
+        <i data-lucide="chart-no-axes-combined" class="h-4 w-4"></i><span>Lịch sử &amp; phân tích</span>
+      </button>
+    </nav>
+
+    <!-- ------------------------------------------------------------
+         TAB 1: TỔNG QUAN — 6 cảm biến, thời tiết, relay, AI rule engine
+         ------------------------------------------------------------ -->
+    <section id="tab-overview" class="space-y-6 fade-in">
+      <!-- 6 thẻ telemetry -->
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        <article id="card-soil" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-colors dark:border-slate-800 dark:bg-slate-900">
+          <div class="flex items-start justify-between gap-1">
+            <div class="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <i data-lucide="droplets" class="h-4 w-4 shrink-0"></i><span>Độ ẩm đất</span>
+            </div>
+            <span id="badge-soil" class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">—</span>
+          </div>
+          <div class="mt-3 flex items-baseline gap-1"><span id="v-soil" class="text-2xl font-bold tabular-nums sm:text-3xl">—</span><span class="text-sm text-slate-400">%</span></div>
+          <p id="s-soil" class="mt-1 truncate text-[11px] text-slate-400">Capacitive · GPIO34</p>
+        </article>
+
+        <article id="card-temp" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-colors dark:border-slate-800 dark:bg-slate-900">
+          <div class="flex items-start justify-between gap-1">
+            <div class="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <i data-lucide="thermometer" class="h-4 w-4 shrink-0"></i><span>Nhiệt độ</span>
+            </div>
+            <span id="badge-temp" class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">—</span>
+          </div>
+          <div class="mt-3 flex items-baseline gap-1"><span id="v-temp" class="text-2xl font-bold tabular-nums sm:text-3xl">—</span><span class="text-sm text-slate-400">°C</span></div>
+          <p class="mt-1 truncate text-[11px] text-slate-400">BME280 · I²C 0x76/77</p>
+        </article>
+
+        <article id="card-hum" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-colors dark:border-slate-800 dark:bg-slate-900">
+          <div class="flex items-start justify-between gap-1">
+            <div class="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <i data-lucide="waves" class="h-4 w-4 shrink-0"></i><span>Ẩm không khí</span>
+            </div>
+            <span id="badge-hum" class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">—</span>
+          </div>
+          <div class="mt-3 flex items-baseline gap-1"><span id="v-hum" class="text-2xl font-bold tabular-nums sm:text-3xl">—</span><span class="text-sm text-slate-400">%</span></div>
+          <p class="mt-1 truncate text-[11px] text-slate-400">BME280 · I²C 0x76/77</p>
+        </article>
+
+        <article id="card-pressure" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-colors dark:border-slate-800 dark:bg-slate-900">
+          <div class="flex items-start justify-between gap-1">
+            <div class="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <i data-lucide="gauge" class="h-4 w-4 shrink-0"></i><span>Áp suất</span>
+            </div>
+            <span id="badge-pressure" class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">—</span>
+          </div>
+          <div class="mt-3 flex items-baseline gap-1"><span id="v-pressure" class="text-2xl font-bold tabular-nums sm:text-3xl">—</span><span class="text-sm text-slate-400">hPa</span></div>
+          <p class="mt-1 truncate text-[11px] text-slate-400">BME280 · khí quyển</p>
+        </article>
+
+        <article id="card-lux" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-colors dark:border-slate-800 dark:bg-slate-900">
+          <div class="flex items-start justify-between gap-1">
+            <div class="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <i data-lucide="sun" class="h-4 w-4 shrink-0"></i><span>Ánh sáng</span>
+            </div>
+            <span id="badge-lux" class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">—</span>
+          </div>
+          <div class="mt-3 flex items-baseline gap-1"><span id="v-lux" class="text-2xl font-bold tabular-nums sm:text-3xl">—</span><span class="text-sm text-slate-400">lux</span></div>
+          <p class="mt-1 truncate text-[11px] text-slate-400">BH1750 · high-res</p>
+        </article>
+
+        <article id="card-co2" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-colors dark:border-slate-800 dark:bg-slate-900">
+          <div class="flex items-start justify-between gap-1">
+            <div class="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <i data-lucide="wind" class="h-4 w-4 shrink-0"></i><span>CO₂</span>
+            </div>
+            <span id="badge-co2" class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">—</span>
+          </div>
+          <div class="mt-3 flex items-baseline gap-1"><span id="v-co2" class="text-2xl font-bold tabular-nums sm:text-3xl">—</span><span class="text-sm text-slate-400">ppm</span></div>
+          <p id="s-co2" class="mt-1 truncate text-[11px] text-slate-400">MH-Z19B · UART2</p>
+        </article>
+      </div>
+
+      <!-- Trạng thái thời tiết ngoài trời (Rain Sensor) -->
+      <div id="rainBanner" class="flex flex-wrap items-center gap-3 rounded-2xl border border-sky-200 bg-sky-50 p-4 transition-colors dark:border-sky-900 dark:bg-sky-950/40">
+        <div class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-300">
+          <i id="rainIconDry" data-lucide="sun" class="h-5 w-5"></i>
+          <i id="rainIconWet" data-lucide="cloud-rain" class="hidden h-5 w-5"></i>
+        </div>
+        <div>
+          <p class="text-[11px] font-medium text-sky-700 dark:text-sky-300">Thời tiết ngoài trời · Rain Sensor (GPIO33 / GPIO14)</p>
+          <p id="rainText" class="text-lg font-bold text-sky-900 dark:text-sky-100">Tạnh ráo</p>
+        </div>
+        <p id="rainSub" class="ml-auto text-xs text-sky-700 dark:text-sky-300">Chưa có dữ liệu mưa</p>
+      </div>
+
+      <!-- Điều khiển + AI Rule Engine -->
+      <div class="grid gap-5 lg:grid-cols-3">
+        <div class="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:col-span-2">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="flex items-center gap-2 text-sm font-bold sm:text-base"><i data-lucide="zap" class="h-4 w-4 text-emerald-500"></i>Điều khiển thiết bị chấp hành</h2>
+              <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Trạng thái BẬT/TẮT được đọc từ phản hồi thật của ESP32</p>
+            </div>
+            <!-- Công tắc chế độ đồng bộ 2 chiều -->
+            <div class="flex rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-800">
+              <button id="modeAuto" type="button" class="mode-btn rounded-md px-3 py-1.5 text-xs font-semibold transition">
+                <i data-lucide="bot" class="mr-1 inline h-3.5 w-3.5"></i>Tự động (AI)
+              </button>
+              <button id="modeManual" type="button" class="mode-btn rounded-md px-3 py-1.5 text-xs font-semibold transition">
+                <i data-lucide="hand" class="mr-1 inline h-3.5 w-3.5"></i>Thủ công
+              </button>
+            </div>
+          </div>
+
+          <div class="grid gap-3 sm:grid-cols-3">
+            <!-- Quạt -->
+            <article class="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/50">
+              <div class="flex items-center justify-between">
+                <div class="grid h-9 w-9 place-items-center rounded-lg bg-sky-500/15 text-sky-600 dark:text-sky-300"><i data-lucide="fan" class="h-4 w-4"></i></div>
+                <span id="relay-fan-state" class="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">TẮT</span>
+              </div>
+              <h3 class="mt-3 text-sm font-semibold">Quạt thông gió</h3>
+              <p class="text-[11px] text-slate-400">GPIO19 · Relay 1</p>
+              <p id="relay-fan-reason" class="mt-2 min-h-[2.6rem] text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">Đang chờ dữ liệu…</p>
+              <button id="btn-fan" type="button" class="relay-btn mt-2 w-full rounded-lg bg-slate-800 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-700">Bật quạt</button>
+            </article>
+
+            <!-- Đèn grow -->
+            <article class="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/50">
+              <div class="flex items-center justify-between">
+                <div class="grid h-9 w-9 place-items-center rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-300"><i data-lucide="lightbulb" class="h-4 w-4"></i></div>
+                <span id="relay-grow-state" class="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">TẮT</span>
+              </div>
+              <h3 class="mt-3 text-sm font-semibold">Đèn trồng cây</h3>
+              <p class="text-[11px] text-slate-400">Grow Light · GPIO23</p>
+              <p id="relay-grow-reason" class="mt-2 min-h-[2.6rem] text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">Đang chờ dữ liệu…</p>
+              <button id="btn-grow" type="button" class="relay-btn mt-2 w-full rounded-lg bg-slate-800 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-700">Bật đèn</button>
+            </article>
+
+            <!-- Bơm nước -->
+            <article class="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/50">
+              <div class="flex items-center justify-between">
+                <div class="grid h-9 w-9 place-items-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"><i data-lucide="droplet" class="h-4 w-4"></i></div>
+                <span id="relay-pump-state" class="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">TẮT</span>
+              </div>
+              <h3 class="mt-3 text-sm font-semibold">Bơm nước</h3>
+              <p class="text-[11px] text-slate-400">GPIO18 · tối đa 15s/nghỉ 30s</p>
+              <p id="relay-pump-reason" class="mt-2 min-h-[2.6rem] text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">Đang chờ dữ liệu…</p>
+              <button id="btn-pump" type="button" class="relay-btn mt-2 w-full rounded-lg bg-slate-800 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-700">Bật bơm</button>
+            </article>
+          </div>
+          <p class="mt-3 flex items-center gap-1.5 text-[11px] text-slate-400">
+            <i data-lucide="shield-check" class="h-3.5 w-3.5"></i>
+            Firmware tự giới hạn bơm: chạy tối đa 15 giây, nghỉ tối thiểu 30 giây để nước ngấm.
+          </p>
+        </div>
+
+        <!-- Bảng cấu hình AI Rule Engine -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <h2 class="flex items-center gap-2 text-sm font-bold sm:text-base"><i data-lucide="brain" class="h-4 w-4 text-emerald-500"></i>AI Rule Engine</h2>
+          <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Ngưỡng thích ứng theo cây trồng · giai đoạn · mùa vụ</p>
+
+          <div class="mt-4 space-y-3">
+            <label class="block">
+              <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Loại cây trồng</span>
+              <select id="plantType" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800">
+                <option value="TOMATO">Cà chua</option>
+                <option value="LETTUCE">Rau diếp / xà lách</option>
+                <option value="CUCUMBER">Dưa leo</option>
+                <option value="STRAWBERRY">Dâu tây</option>
+                <option value="PEPPER">Ớt</option>
+                <option value="GENERIC">Cây trồng khác</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Giai đoạn sinh trưởng</span>
+              <select id="growthStage" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800">
+                <option value="SEEDLING">Nảy mầm</option>
+                <option value="VEGETATIVE">Sinh trưởng</option>
+                <option value="FLOWERING">Ra hoa</option>
+                <option value="FRUITING">Ra trái</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Mùa vụ</span>
+              <select id="season" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800">
+                <option value="DRY">Mùa khô</option>
+                <option value="RAINY">Mùa mưa</option>
+              </select>
+            </label>
+            <button id="applyAi" type="button" class="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700">
+              <i data-lucide="check" class="h-4 w-4"></i>Áp dụng cấu hình
+            </button>
+          </div>
+          <p id="aiHint" class="mt-3 rounded-lg bg-emerald-50 p-2.5 text-[11px] leading-relaxed text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+            ESP32 đọc cấu hình trong vòng 5 giây và tự điều chỉnh ngưỡng ẩm đất, nhiệt độ, CO₂ và ánh sáng.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------------------------
+         TAB 2: HIỆU CHUẨN CẢM BIẾN THẬT
+         ------------------------------------------------------------ -->
+    <section id="tab-calibration" class="hidden space-y-5 fade-in">
+      <div class="grid gap-5 lg:grid-cols-2">
+        <!-- Raw ADC độ ẩm đất -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <h2 class="flex items-center gap-2 text-sm font-bold sm:text-base"><i data-lucide="droplets" class="h-4 w-4 text-emerald-500"></i>Hiệu chuẩn cảm biến độ ẩm đất</h2>
+          <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Giá trị Raw ADC thời gian thực từ chân GPIO34 (ADC1, 12-bit)</p>
+
+          <div class="mt-4 rounded-xl bg-slate-50 p-4 dark:bg-slate-950/60">
+            <div class="flex items-end justify-between">
+              <div>
+                <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Raw ADC hiện tại</p>
+                <p class="text-3xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400"><span id="calRaw">—</span><span class="ml-1 text-sm font-normal text-slate-400">/ 4095</span></p>
+              </div>
+              <p id="calVoltage" class="text-xs text-slate-500 dark:text-slate-400">— V</p>
+            </div>
+            <div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+              <div id="calRawBar" class="h-full w-0 rounded-full bg-emerald-500 transition-all duration-500"></div>
+            </div>
+            <div class="mt-1 flex justify-between text-[10px] text-slate-400"><span>0 (ướt)</span><span>4095 (khô)</span></div>
+          </div>
+
+          <div class="mt-4 grid gap-3 sm:grid-cols-2">
+            <button id="saveAir" type="button" class="flex items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-3 text-xs font-semibold text-amber-800 transition hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-950/70">
+              <i data-lucide="cloud" class="h-4 w-4"></i>Lưu điểm khô (0% · Ngoài không khí)
+            </button>
+            <button id="saveWater" type="button" class="flex items-center justify-center gap-2 rounded-xl border border-sky-300 bg-sky-50 px-3 py-3 text-xs font-semibold text-sky-800 transition hover:bg-sky-100 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200 dark:hover:bg-sky-950/70">
+              <i data-lucide="droplet" class="h-4 w-4"></i>Lưu điểm ướt (100% · Nhúng nước)
+            </button>
+          </div>
+
+          <div class="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 text-center dark:bg-slate-950/60">
+            <div><p class="text-[10px] uppercase tracking-wide text-slate-400">Điểm khô đã lưu</p><p id="calAir" class="text-lg font-bold tabular-nums">—</p></div>
+            <div><p class="text-[10px] uppercase tracking-wide text-slate-400">Điểm ướt đã lưu</p><p id="calWater" class="text-lg font-bold tabular-nums">—</p></div>
+          </div>
+          <p class="mt-3 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+            Thứ tự hiệu chuẩn: để cảm biến ngoài không khí khô vài phút → bấm <b>Lưu điểm khô</b>; sau đó nhúng hoàn toàn vào ly nước → bấm <b>Lưu điểm ướt</b>. ESP32 sẽ ghi vào NVS.
+          </p>
+        </div>
+
+        <!-- Offset BME280 + trạng thái áp dụng -->
+        <div class="space-y-5">
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <h2 class="flex items-center gap-2 text-sm font-bold sm:text-base"><i data-lucide="sliders-horizontal" class="h-4 w-4 text-emerald-500"></i>Bù trừ sai số BME280</h2>
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Đối chiếu với thiết bị tham chiếu rồi nhập hệ số hiệu chỉnh</p>
+
+            <div class="mt-4 grid gap-3 sm:grid-cols-3">
+              <label class="block">
+                <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Nhiệt độ (°C)</span>
+                <input id="offsetTemp" type="number" step="0.1" value="0" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800" />
+              </label>
+              <label class="block">
+                <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Độ ẩm (%)</span>
+                <input id="offsetHum" type="number" step="0.1" value="0" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800" />
+              </label>
+              <label class="block">
+                <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Áp suất (hPa)</span>
+                <input id="offsetPressure" type="number" step="0.1" value="0" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800" />
+              </label>
+            </div>
+            <button id="saveOffsets" type="button" class="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700">
+              <i data-lucide="save" class="h-4 w-4"></i>Lưu hệ số bù trừ
+            </button>
+          </div>
+
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-sm font-bold">Trạng thái áp dụng xuống ESP32</h2>
+              <span id="calBadge" class="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-400">CHƯA CÓ</span>
+            </div>
+            <p id="calRevision" class="mt-2 text-xs text-slate-500 dark:text-slate-400">Revision: —</p>
+            <p class="mt-3 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+              Mỗi lần lưu, dashboard tăng <code>revision</code> và đặt <code>applyState = PENDING</code>. Firmware đọc thay đổi, ghi NVS rồi phản hồi <code>APPLIED</code>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------------------------
+         TAB 3: LỊCH SỬ TỪ THINGSPEAK (Chart.js)
+         ------------------------------------------------------------ -->
+    <section id="tab-history" class="hidden fade-in">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="flex items-center gap-2 text-sm font-bold sm:text-base"><i data-lucide="chart-no-axes-combined" class="h-4 w-4 text-emerald-500"></i>Biến thiên môi trường</h2>
+            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Dữ liệu lịch sử lấy trực tiếp từ ThingSpeak REST API</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Số mẫu</label>
+            <select id="resultsSelect" class="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800">
+              <option value="20">20 điểm</option>
+              <option value="50" selected>50 điểm</option>
+              <option value="100">100 điểm</option>
+            </select>
+            <button id="refreshHistory" type="button" class="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700">
+              <i data-lucide="refresh-cw" class="h-3.5 w-3.5"></i>Làm mới
+            </button>
+          </div>
+        </div>
+
+        <div id="historyStatus" class="mt-3 text-[11px] text-slate-400">Chưa tải dữ liệu.</div>
+        <div class="relative mt-3 h-[320px] sm:h-[380px]">
+          <canvas id="historyChart"></canvas>
+          <div id="historyEmpty" class="absolute inset-0 grid place-items-center rounded-xl border border-dashed border-slate-300 bg-slate-50/80 text-center dark:border-slate-700 dark:bg-slate-950/60">
+            <div>
+              <i data-lucide="chart-line" class="mx-auto h-8 w-8 text-slate-300 dark:text-slate-600"></i>
+              <p class="mt-2 text-sm font-medium text-slate-500 dark:text-slate-400">Chưa có dữ liệu ThingSpeak</p>
+              <p class="mt-1 text-xs text-slate-400">Kiểm tra Channel ID / Read API Key trong Cài đặt Cloud</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[11px] text-slate-500 dark:text-slate-400">
+          <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-orange-500"></span>Nhiệt độ · field1 (°C, trục trái)</span>
+          <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-emerald-500"></span>Độ ẩm đất · field4 (%, trục trái)</span>
+          <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-amber-400"></span>Ánh sáng · field5 (lux, trục phải)</span>
+        </div>
+      </div>
+    </section>
+
+    <footer class="pb-6 pt-2 text-center text-[11px] text-slate-400">
+      Smart Greenhouse · Standalone Dashboard (không cần build tool) · Dữ liệu thời gian thực qua Firebase RTDB
+    </footer>
+  </main>
+
+  <!-- ============================================================
+       MODAL: CẤU HÌNH KẾT NỐI (lưu vào localStorage)
+       ============================================================ -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+      <div class="flex items-start justify-between">
+        <div>
+          <h2 class="flex items-center gap-2 text-lg font-bold"><i data-lucide="cloud-cog" class="h-5 w-5 text-emerald-500"></i>Cài đặt Cloud</h2>
+          <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Thông tin lưu trong localStorage của trình duyệt này</p>
+        </div>
+        <button id="closeSettings" type="button" class="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="h-4 w-4"></i>
+        </button>
+      </div>
+
+      <div class="mt-5 space-y-4">
+        <label class="block">
+          <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">Firebase Database URL</span>
+          <input id="cfgDatabaseUrl" type="url" spellcheck="false" placeholder="https://your-project-default-rtdb.firebaseio.com"
+            class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800" />
+        </label>
+        <label class="block">
+          <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">Firebase API Key</span>
+          <input id="cfgApiKey" type="text" spellcheck="false" placeholder="AIzaSy..."
+            class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800" />
+        </label>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <label class="block">
+            <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">ThingSpeak Channel ID</span>
+            <input id="cfgChannelId" type="text" inputmode="numeric" spellcheck="false" placeholder="1234567"
+              class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800" />
+          </label>
+          <label class="block">
+            <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">ThingSpeak Read API Key</span>
+            <input id="cfgReadKey" type="text" spellcheck="false" placeholder="READ_KEY"
+              class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800" />
+          </label>
+        </div>
+        <p class="rounded-lg bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-500 dark:bg-slate-950/60 dark:text-slate-400">
+          Dashboard ghi đồng thời 2 schema: path firmware v2 (<code>greenhouse/devices/GH-NODE-01/…</code>) và path rút gọn
+          (<code>/control/mode</code>, <code>/ai_config</code>, <code>/calibration</code>) để tương thích cả 2 phiên bản firmware.
+        </p>
+      </div>
+
+      <button id="saveConfig" type="button" class="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700">
+        <i data-lucide="save" class="h-4 w-4"></i>Lưu cấu hình &amp; kết nối lại
+      </button>
+    </div>
+  </div>
+
+  <!-- Container thông báo -->
+  <div id="toasts" class="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2"></div>
+
+  <!-- ============================================================
+       SCRIPT CHÍNH (ES Module) — Firebase SDK v10 modular qua CDN
+       ============================================================ -->
+  <script type="module">
+    import { initializeApp, getApp, deleteApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+    import { getDatabase, ref, onValue, update } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
+
+    /* ============================================================
+       1. CẤU HÌNH MẶC ĐỊNH — sửa trực tiếp ở đây nếu muốn hard-code
+       ============================================================ */
+    const DEFAULT_CONFIG = {
+      databaseURL: 'https://your-project-default-rtdb.firebaseio.com', // ← thay bằng Database URL thật
+      apiKey: 'REPLACE_WITH_FIREBASE_API_KEY',                         // ← API Key của dự án Firebase
+      channelId: '1234567',                                            // ← ThingSpeak Channel ID
+      readApiKey: 'REPLACE_WITH_THINGSPEAK_READ_KEY'                   // ← Read API Key (không phải Write Key)
+    };
+
+    const STORAGE_KEY = 'smartGreenhouse.cloudConfig.v1';
+    const THEME_KEY = 'sg.theme';
+    const DEVICE_ID = 'GH-NODE-01';
+    const ROOT = `greenhouse/devices/${DEVICE_ID}`;
+    const OFFLINE_MS = 10000;   // quá 10s không có heartbeat → mất kết nối phần cứng
+
+    // Các path Firebase được lắng nghe. Primary = ROOT (firmware v2);
+    // các path còn lại hỗ trợ firmware bản rút gọn /control, /ai_config, …
+    const LISTEN_PATHS = [ROOT, 'control', 'ai_config', 'telemetry', 'status', 'actuators', 'relays', 'calibration'];
+
+    /* ============================================================
+       2. TIỆN ÍCH CHUNG
+       ============================================================ */
+    const $ = (id) => document.getElementById(id);
+    const defined = (v) => v !== undefined && v !== null && v !== '';
+    const first = (...vals) => { for (const v of vals) if (defined(v)) return v; return null; };
+    const firstObj = (...vals) => { for (const v of vals) if (v && typeof v === 'object' && !Array.isArray(v)) return v; return {}; };
+    const num = (v) => (v === null || v === undefined || v === '' ? null : (Number.isFinite(Number(v)) ? Number(v) : null));
+    const toBool = (v) => v === true || v === 1 || v === '1' || v === 'ON' || v === 'on' || v === 'true';
+    const fmt = (v, d = 1) => (v === null || v === undefined ? '—' : Number(v).toFixed(d));
+    const getPath = (obj, path) => path.split('/').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), obj);
+    const normMode = (v) => (String(v || '').toUpperCase() === 'MANUAL' ? 'MANUAL' : 'AUTO');
+    const normSeason = (v) => (['RAINY', 'WINTER', 'SPRING', 'AUTUMN'].includes(String(v || '').toUpperCase()) ? 'RAINY' : 'DRY');
+
+    function loadConfig() {
+      try { return { ...DEFAULT_CONFIG, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') }; }
+      catch (_) { return { ...DEFAULT_CONFIG }; }
+    }
+    let config = loadConfig();
+
+    function configStatus() {
+      const dbOk = /^https:\/\/[^/]+$/.test(String(config.databaseURL).trim()) && /firebase/i.test(config.databaseURL);
+      const tsOk = /^\d{5,}$/.test(String(config.channelId).trim()) && !/REPLACE/i.test(config.readApiKey);
+      return { dbOk, tsOk };
+    }
+
+    /* ============================================================
+       3. TRẠNG THÁI ỨNG DỤNG
+       ============================================================ */
+    const state = {
+      parts: {},          // dữ liệu theo từng path Firebase
+      data: {},           // dữ liệu đã chuẩn hóa để render
+      unsubs: [],
+      modeOverride: null, // phản hồi tức thì khi bấm toggle
+      relayOverride: {},  // phản hồi tức thì khi bấm relay
+      aiTouched: false,
+      chart: null,
+      chartReady: false
+    };
+
+    function toast(message, kind = 'info') {
+      const colors = {
+        info: 'border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200',
+        success: 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-200',
+        error: 'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/80 dark:text-rose-200'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto fade-in flex items-start gap-2 rounded-xl border px-3 py-2.5 text-xs shadow-lg ${colors[kind] || colors.info}`;
+      const icon = document.createElement('i');
+      icon.setAttribute('data-lucide', kind === 'error' ? 'alert-circle' : kind === 'success' ? 'check-circle-2' : 'info');
+      icon.className = 'h-4 w-4 shrink-0';
+      const span = document.createElement('span');
+      span.textContent = message; // textContent: tránh XSS khi hiển thị lỗi từ server
+      el.append(icon, span);
+      $('toasts').append(el);
+      if (window.lucide) lucide.createIcons();
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 3800);
+    }
+
+    /* ============================================================
+       4. FIREBASE: ĐĂNG KÝ onValue VÀ ĐỌC ĐA SCHEMA
+       ============================================================ */
+    async function initFirebase() {
+      state.unsubs.forEach((fn) => { try { fn(); } catch (_) {} });
+      state.unsubs = [];
+      state.parts = {};
+      state.data = {};
+
+      const { dbOk } = configStatus();
+      if (!dbOk) {
+        state.db = null;
+        $('statusText').textContent = 'Chưa cấu hình Cloud';
+        $('offlineBanner').classList.remove('hidden');
+        $('lastSeenText').textContent = '';
+        renderAll();
+        return;
+      }
+
+      try {
+        try { await deleteApp(getApp()); } catch (_) { /* chưa có app nào */ }
+        // projectId được suy từ hostname để SDK không cảnh báo khi người dùng chỉ nhập Database URL
+        const host = new URL(config.databaseURL).hostname;
+        const projectId = host.split('.')[0].replace(/-default-rtdb$/, '');
+        const app = initializeApp({ apiKey: config.apiKey, databaseURL: config.databaseURL, projectId });
+        const db = getDatabase(app);
+        state.db = db; // writePaths() cần ref tới database này
+
+        LISTEN_PATHS.forEach((path, index) => {
+          const unsub = onValue(
+            ref(db, path),
+            (snap) => {
+              state.parts[path] = snap.val() || {};
+              applySnapshot();
+            },
+            (err) => {
+              // Path rút gọn có thể bị từ chối bởi RTDB rules → chỉ báo lỗi ở path chính
+              if (index === 0) {
+                $('statusText').textContent = 'Lỗi Firebase RTDB';
+                toast(`Không đọc được Firebase: ${err.message || err.code || 'unknown'}`, 'error');
+              }
+            }
+          );
+          state.unsubs.push(unsub);
+        });
+      } catch (err) {
+        toast(`Khởi tạo Firebase thất bại: ${err.message || err}`, 'error');
+        $('statusText').textContent = 'Lỗi cấu hình Firebase';
+      }
+      renderAll();
+    }
+
+    // Ghi nhiều path cùng lúc (update() của RTDB là atomic)
+    async function writePaths(paths) {
+      const { dbOk } = configStatus();
+      if (!dbOk || !state.db) { toast('Chưa kết nối Firebase. Vào Cài đặt Cloud trước.', 'error'); return false; }
+      try {
+        await update(ref(state.db), paths);
+        return true;
+      } catch (err) {
+        toast(`Ghi Firebase thất bại: ${err.message || err.code || err}`, 'error');
+        return false;
+      }
+    }
+
+    function part(path) {
+      const v = state.parts[path];
+      return v && typeof v === 'object' ? v : {};
+    }
+
+    // Chuẩn hóa dữ liệu từ cả 2 schema về một object duy nhất
+    function applySnapshot() {
+      const dev = part(ROOT);
+      const rootTele = part('telemetry');
+      const rootStatus = part('status');
+      const rootAct = part('actuators');
+      const control = part('control');
+      const aiCfg = part('ai_config');
+      const rootRelays = part('relays');
+      const rootCal = part('calibration');
+
+      const tele = firstObj(dev.telemetry?.current, rootTele.current, rootTele, dev.telemetry);
+      const status = firstObj(dev.status, rootStatus);
+      const actual = firstObj(dev.actuators?.actual, rootAct.actual, rootAct);
+      const aiReason = first(status.aiReason, dev.status?.aiReason);
+
+      state.data = {
+        soil: num(first(tele.soil?.moisturePct, tele.soilMoisture, tele.soil, tele.soilPct)),
+        soilRaw: num(first(tele.soil?.rawAdc, tele.soilRawAdc, tele.soilRaw)),
+        temp: num(first(tele.air?.tempC, tele.temperature, tele.temp)),
+        hum: num(first(tele.air?.humPct, tele.humidity, tele.hum)),
+        pressure: num(first(tele.air?.pressureHpa, tele.pressure)),
+        lux: num(first(tele.light?.lux, tele.lux, tele.luxLux)),
+        co2: num(first(tele.air?.co2Ppm, tele.co2, tele.co2ppm)),
+        co2Valid: first(tele.air?.co2Valid, tele.co2Valid),
+        rainPct: num(first(tele.rain?.levelPct, tele.rainPct, tele.rain)),
+        rainDetected: first(tele.rain?.detected, tele.rainDetected),
+        // Một số firmware cũ gửi epoch giây (10 chữ số) → quy đổi về mili-giây
+        lastSeen: (() => {
+          const t = num(first(status.lastSeen, status.last_seen, rootStatus.last_seen, tele.ts));
+          return t === null ? null : (t < 1e12 ? t * 1000 : t);
+        })(),
+        rssi: num(first(status.rssiDbm, status.rssi, rootStatus.rssi)),
+        mode: normMode(first(control.mode, status.mode, dev.config?.controlMode, aiCfg.controlMode)),
+        fan: toBool(first(actual.fan, rootAct.fan, rootRelays.fan)),
+        grow: toBool(first(actual.growLight, actual.grow, rootAct.growLight, rootRelays.grow)),
+        pump: toBool(first(actual.pump, rootAct.pump, rootRelays.pump)),
+        rainSkip: toBool(status.rainSkip),
+        cal: { ...rootCal, ...dev.calibration },
+        season: normSeason(first(dev.config?.season, aiCfg.season)),
+        stage: first(dev.config?.growthStage, aiCfg.growthStage, 'VEGETATIVE'),
+        plant: first(dev.config?.plantType, aiCfg.plantType, 'TOMATO'),
+        aiReason
+      };
+
+      renderAll();
+    }
+
+    /* ============================================================
+       5. RENDER: HEARTBEAT / CẢM BIẾN / THỜI TIẾT
+       ============================================================ */
+    function renderHeartbeat() {
+      const pill = $('statusPill');
+      const dot = $('statusDot');
+      const text = $('statusText');
+      const ts = state.data.lastSeen;
+      const age = ts ? Date.now() - ts : Infinity;
+      const online = Number.isFinite(age) && age >= -60000 && age <= OFFLINE_MS;
+
+      pill.className = 'flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ' + (online
+        ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+        : 'border-slate-300 bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400');
+      dot.className = 'h-2 w-2 rounded-full ' + (online ? 'bg-emerald-500 pulse-dot' : 'bg-slate-400');
+      text.textContent = online ? 'ESP32 Online' : (!configStatus().dbOk ? 'Chưa cấu hình Cloud' : 'ESP32 Offline');
+
+      $('rssiText').textContent = (state.data.rssi !== null ? `${Math.round(state.data.rssi)} dBm` : '— dBm');
+      $('offlineBanner').classList.toggle('hidden', online);
+      if (!online && Number.isFinite(age)) {
+        $('lastSeenText').textContent = age >= 0 ? `Lần cuối: ${Math.round(age / 1000)} giây trước` : '';
+      } else {
+        $('lastSeenText').textContent = '';
+      }
+    }
+
+    const SENSOR_META = {
+      soil: { digits: 1, alert: (v) => v < 30 || v > 85 },
+      temp: { digits: 1, alert: (v) => v < 15 || v > 35 },
+      hum: { digits: 1, alert: (v) => v < 40 || v > 88 },
+      pressure: { digits: 0, alert: (v) => v < 980 || v > 1040 },
+      lux: { digits: 0, alert: (v) => v < 2000 },
+      co2: { digits: 0, alert: (v) => v > 1000 }
+    };
+
+    function renderSensors() {
+      Object.entries(SENSOR_META).forEach(([key, meta]) => {
+        const value = state.data[key];
+        const isAlert = value !== null && meta.alert(value);
+        $(`v-${key}`).textContent = fmt(value, meta.digits);
+        const badge = $(`badge-${key}`);
+        badge.textContent = value === null ? '—' : (isAlert ? 'Cảnh báo' : 'Bình thường');
+        badge.className = 'rounded-full px-2 py-0.5 text-[10px] font-semibold ' + (isAlert
+          ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
+          : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300');
+        $(`card-${key}`).className = 'rounded-2xl border bg-white p-4 shadow-sm transition-colors ' + (isAlert
+          ? 'border-rose-400 dark:border-rose-700 ring-1 ring-rose-200 dark:ring-rose-900'
+          : 'border-slate-200 dark:border-slate-800');
+      });
+
+      $('s-soil').textContent = `Raw ADC ${state.data.soilRaw === null ? '—' : Math.round(state.data.soilRaw)} · GPIO34`;
+      $('s-co2').textContent = state.data.co2Valid === false ? 'MH-Z19B đang làm nóng' : 'MH-Z19B · UART2';
+
+      const wet = state.data.rainDetected === true || state.data.rainDetected === 'true' ||
+                  (state.data.rainPct !== null && state.data.rainPct > 15);
+      $('rainText').textContent = wet ? 'Đang mưa' : 'Tạnh ráo';
+      $('rainSub').textContent = state.data.rainPct === null
+        ? 'Chưa có dữ liệu mưa'
+        : `Mức mưa ${fmt(state.data.rainPct, 0)}%${state.data.rainSkip ? ' · AI đang bỏ qua tưới' : ''}`;
+      $('rainBanner').className = 'flex flex-wrap items-center gap-3 rounded-2xl border p-4 transition-colors ' + (wet
+        ? 'border-sky-300 bg-sky-100 dark:border-sky-800 dark:bg-sky-950/60'
+        : 'border-sky-200 bg-sky-50 dark:border-sky-900 dark:bg-sky-950/40');
+      $('rainIconWet').classList.toggle('hidden', !wet);
+      $('rainIconDry').classList.toggle('hidden', wet);
+    }
+
+    /* ============================================================
+       6. RENDER: CHẾ ĐỘ, RELAY, LÝ DO AI
+       ============================================================ */
+    function reasonFor(key, on, d) {
+      if (d.aiReason && typeof d.aiReason === 'object' && d.aiReason[key]) return String(d.aiReason[key]);
+      const seasonLabel = d.season === 'DRY' ? 'mùa khô' : 'mùa mưa';
+      if (key === 'pump') {
+        return on
+          ? `AI bật bơm do độ ẩm đất ${fmt(d.soil, 1)}% < ngưỡng ${seasonLabel}.`
+          : `AI giữ bơm tắt (độ ẩm ${fmt(d.soil, 1)}%); nghỉ tối thiểu 30s để nước ngấm.`;
+      }
+      if (key === 'fan') {
+        return on
+          ? `AI bật quạt do nhiệt ${fmt(d.temp, 1)}°C / ẩm ${fmt(d.hum, 1)}% vượt ngưỡng.`
+          : 'AI giữ quạt tắt khi nhiệt độ và độ ẩm còn ổn.';
+      }
+      const stageLabels = {
+        SEEDLING: 'nảy mầm', VEGETATIVE: 'sinh trưởng',
+        FLOWERING: 'ra hoa', FRUITING: 'ra trái'
+      };
+      const stageText = stageLabels[d.stage] || String(d.stage || 'sinh trưởng').toLowerCase();
+      return on
+        ? `AI bật đèn do ánh sáng ${fmt(d.lux, 0)} lux < ngưỡng giai đoạn "${stageText}".`
+        : 'AI tắt đèn vì ánh sáng tự nhiên đã đủ.';
+    }
+
+    function renderRelays() {
+      const d = state.data;
+      const mode = state.modeOverride || d.mode || 'AUTO';
+      const manual = mode === 'MANUAL';
+
+      $('modeAuto').className = 'mode-btn rounded-md px-3 py-1.5 text-xs font-semibold transition ' + (!manual
+        ? 'bg-white text-emerald-700 shadow-sm dark:bg-slate-700 dark:text-emerald-300'
+        : 'text-slate-500 hover:text-slate-700 dark:text-slate-400');
+      $('modeManual').className = 'mode-btn rounded-md px-3 py-1.5 text-xs font-semibold transition ' + (manual
+        ? 'bg-white text-amber-700 shadow-sm dark:bg-slate-700 dark:text-amber-300'
+        : 'text-slate-500 hover:text-slate-700 dark:text-slate-400');
+
+      const labels = { fan: 'Quạt', grow: 'Đèn grow', pump: 'Bơm nước' };
+      Object.keys(labels).forEach((key) => {
+        const on = state.relayOverride[key] !== undefined ? state.relayOverride[key] : d[key];
+        const badge = $(`relay-${key}-state`);
+        badge.textContent = on ? 'ĐANG BẬT' : 'ĐANG TẮT';
+        badge.className = 'rounded-full px-2 py-0.5 text-[10px] font-bold ' + (on
+          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+          : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300');
+        $(`relay-${key}-reason`).textContent = manual
+          ? 'Thủ công: lệnh từ người dùng được gửi tới ESP32.'
+          : reasonFor(key, on, d);
+        const btn = $(`btn-${key}`);
+        btn.disabled = !manual;
+        btn.textContent = on ? `Tắt ${labels[key]}` : `Bật ${labels[key]}`;
+        btn.className = 'relay-btn mt-2 w-full rounded-lg px-3 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ' + (manual
+          ? (on ? 'bg-rose-600 text-white hover:bg-rose-700' : 'bg-emerald-600 text-white hover:bg-emerald-700')
+          : 'bg-slate-800 text-white dark:bg-slate-700');
+      });
+    }
+
+    /* ============================================================
+       7. RENDER: FORM AI + HIỆU CHUẨN
+       ============================================================ */
+    function renderAiForm() {
+      if (!state.aiTouched) {
+        $('plantType').value = state.data.plant || 'TOMATO';
+        $('growthStage').value = state.data.stage || 'VEGETATIVE';
+        $('season').value = state.data.season || 'DRY';
+      }
+    }
+
+    function renderCalibration() {
+      const raw = state.data.soilRaw;
+      $('calRaw').textContent = raw === null ? '—' : Math.round(raw);
+      $('calVoltage').textContent = raw === null ? '— V' : `${(raw * 3.3 / 4095).toFixed(2)} V`;
+      $('calRawBar').style.width = (raw === null ? 0 : Math.max(0, Math.min(100, raw / 4095 * 100))) + '%';
+
+      const cal = state.data.cal || {};
+      const air = first(cal.soil?.airValue, cal.soilAir, cal.airValue);
+      const water = first(cal.soil?.waterValue, cal.soilWater, cal.waterValue);
+      $('calAir').textContent = air === null ? '—' : Math.round(air);
+      $('calWater').textContent = water === null ? '—' : Math.round(water);
+
+      const applyState = cal.applyState || {};
+      const badge = $('calBadge');
+      const statusText = String(applyState.status || 'CHƯA CÓ').toUpperCase();
+      badge.textContent = statusText;
+      badge.className = 'rounded-full px-3 py-1 text-[11px] font-bold ' + (statusText === 'APPLIED'
+        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+        : statusText === 'PENDING'
+          ? 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
+          : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400');
+      $('calRevision').textContent = `Revision: ${cal.revision === undefined ? '—' : cal.revision}` +
+        (applyState.appliedAt ? ` · APPLIED lúc ${new Date(Number(applyState.appliedAt)).toLocaleString('vi-VN')}` : '');
+
+      const bme = cal.bme || {};
+      [['offsetTemp', bme.tempOffsetC], ['offsetHum', bme.humOffsetPct], ['offsetPressure', bme.pressureOffsetHpa]]
+        .forEach(([id, value]) => {
+          if (document.activeElement !== $(id) && value !== undefined) $(id).value = value;
+        });
+    }
+
+    function renderAll() {
+      renderHeartbeat();
+      renderSensors();
+      renderRelays();
+      renderAiForm();
+      renderCalibration();
+    }
+
+    /* ============================================================
+       8. ACTIONS: MODE / RELAY / AI CONFIG / CALIBRATION
+       ============================================================ */
+    function clearOverrideAfter(key, ms = 4000) {
+      setTimeout(() => {
+        if (key === 'mode') state.modeOverride = null;
+        else delete state.relayOverride[key];
+        renderAll();
+      }, ms);
+    }
+
+    async function setMode(mode) {
+      state.modeOverride = mode;
+      renderRelays();
+      const ok = await writePaths({
+        [`${ROOT}/config/controlMode`]: mode,
+        [`control/mode`]: mode
+      });
+      if (ok) toast(`Đã chuyển sang chế độ ${mode === 'MANUAL' ? 'Thủ công' : 'Tự động (AI)'}`, 'success');
+      clearOverrideAfter('mode');
+    }
+
+    async function setRelay(key, on) {
+      state.relayOverride[key] = on;
+      renderRelays();
+      const aliases = key === 'grow' ? ['growLight', 'grow', 'light'] : [key];
+      const paths = {};
+      aliases.forEach((alias) => {
+        paths[`${ROOT}/actuators/desired/${alias}`] = on;
+        paths[`control/relays/${alias}`] = on;
+        paths[`relays/${alias}`] = on;
+      });
+      const ok = await writePaths(paths);
+      if (ok) toast(`Đã gửi lệnh ${on ? 'BẬT' : 'TẮT'} xuống ESP32`, 'success');
+      clearOverrideAfter(key);
+    }
+
+    async function applyAiConfig() {
+      const plant = $('plantType').value;
+      const stage = $('growthStage').value;
+      const season = $('season').value;
+      const fwSeason = season === 'DRY' ? 'SUMMER' : 'WINTER';
+      const ok = await writePaths({
+        [`${ROOT}/config/plantType`]: plant,
+        [`${ROOT}/config/growthStage`]: stage,
+        [`${ROOT}/config/season`]: fwSeason,
+        [`ai_config/plantType`]: plant,
+        [`ai_config/growthStage`]: stage,
+        [`ai_config/season`]: season,
+        [`ai_config/updatedAt`]: Date.now()
+      });
+      if (ok) {
+        state.aiTouched = false;
+        toast('Đã áp dụng cấu hình AI cho ESP32', 'success');
+      }
+    }
+
+    // Ghi hiệu chuẩn: tăng revision + đặt PENDING trên CẢ 2 schema
+    async function saveCalibration(patch) {
+      const current = state.data.cal || {};
+      const rev = (Number(current.revision) || 0) + 1;
+      const paths = {};
+      [`${ROOT}/calibration`, 'calibration'].forEach((base) => {
+        Object.entries(patch).forEach(([k, v]) => { paths[`${base}/${k}`] = v; });
+        paths[`${base}/revision`] = rev;
+        paths[`${base}/applyState/status`] = 'PENDING';
+        paths[`${base}/applyState/requestedAt`] = Date.now();
+        paths[`${base}/applyState/note`] = ''; // firmware sẽ ghi appliedRevision khi đã vào NVS
+      });
+      const ok = await writePaths(paths);
+      if (ok) toast(`Đã gửi hiệu chuẩn (revision ${rev}), chờ ESP32 xác nhận`, 'success');
+    }
+
+    $('modeAuto').addEventListener('click', () => setMode('AUTO'));
+    $('modeManual').addEventListener('click', () => setMode('MANUAL'));
+    ['fan', 'grow', 'pump'].forEach((key) => {
+      $(`btn-${key}`).addEventListener('click', () => {
+        const current = state.relayOverride[key] !== undefined ? state.relayOverride[key] : state.data[key];
+        setRelay(key, !current);
+      });
+    });
+    $('applyAi').addEventListener('click', applyAiConfig);
+    ['plantType', 'growthStage', 'season'].forEach((id) => $(id).addEventListener('change', () => { state.aiTouched = true; }));
+
+    $('saveAir').addEventListener('click', () => {
+      if (state.data.soilRaw === null) { toast('Chưa có Raw ADC từ ESP32, không thể lưu điểm khô.', 'error'); return; }
+      saveCalibration({ 'soil/airValue': Math.round(state.data.soilRaw) });
+    });
+    $('saveWater').addEventListener('click', () => {
+      if (state.data.soilRaw === null) { toast('Chưa có Raw ADC từ ESP32, không thể lưu điểm ướt.', 'error'); return; }
+      saveCalibration({ 'soil/waterValue': Math.round(state.data.soilRaw) });
+    });
+    $('saveOffsets').addEventListener('click', () => saveCalibration({
+      'bme/tempOffsetC': Number($('offsetTemp').value) || 0,
+      'bme/humOffsetPct': Number($('offsetHum').value) || 0,
+      'bme/pressureOffsetHpa': Number($('offsetPressure').value) || 0
+    }));
+
+    /* ============================================================
+       9. CHART.JS + THINGSPEAK
+       ============================================================ */
+    function chartColors() {
+      const dark = document.documentElement.classList.contains('dark');
+      return { tick: dark ? '#94a3b8' : '#64748b', grid: dark ? '#1e293b' : '#e2e8f0' };
+    }
+
+    function applyChartTheme() {
+      if (!state.chart) return;
+      const c = chartColors();
+      Object.values(state.chart.options.scales).forEach((scale) => {
+        scale.ticks.color = c.tick;
+        scale.grid.color = c.grid;
+      });
+      state.chart.options.plugins.legend.labels.color = c.tick;
+      state.chart.update('none');
+    }
+
+    function ensureChart() {
+      if (state.chartReady) return;
+      const c = chartColors();
+      state.chart = new Chart($('historyChart'), {
+        type: 'line',
+        data: {
+          labels: [],
+          datasets: [
+            { label: 'Nhiệt độ (°C)', data: [], borderColor: '#f97316', backgroundColor: '#f97316', yAxisID: 'y', tension: 0.35, pointRadius: 0, borderWidth: 2 },
+            { label: 'Độ ẩm đất (%)', data: [], borderColor: '#22c55e', backgroundColor: '#22c55e', yAxisID: 'y', tension: 0.35, pointRadius: 0, borderWidth: 2 },
+            { label: 'Ánh sáng (lux)', data: [], borderColor: '#fbbf24', backgroundColor: '#fbbf24', yAxisID: 'y1', tension: 0.35, pointRadius: 0, borderWidth: 2 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { labels: { color: c.tick, boxWidth: 12, usePointStyle: true } },
+            tooltip: { backgroundColor: 'rgba(15,23,42,.92)', padding: 10 }
+          },
+          scales: {
+            x: { ticks: { color: c.tick, maxTicksLimit: 10 }, grid: { color: c.grid } },
+            y: { position: 'left', ticks: { color: c.tick }, grid: { color: c.grid }, title: { display: true, text: '°C / %', color: c.tick } },
+            y1: { position: 'right', ticks: { color: c.tick }, grid: { drawOnChartArea: false }, title: { display: true, text: 'lux', color: c.tick } }
+          }
+        }
+      });
+      state.chartReady = true;
+    }
+
+    async function loadHistory() {
+      ensureChart();
+      const { tsOk } = configStatus();
+      if (!tsOk) {
+        $('historyStatus').textContent = 'Chưa cấu hình ThingSpeak (Channel ID / Read API Key).';
+        $('historyEmpty').classList.remove('hidden');
+        return;
+      }
+      const n = $('resultsSelect').value;
+      $('historyStatus').textContent = 'Đang tải dữ liệu ThingSpeak…';
+      try {
+        const url = `https://api.thingspeak.com/channels/${encodeURIComponent(String(config.channelId).trim())}/feeds.json`
+          + `?api_key=${encodeURIComponent(String(config.readApiKey).trim())}&results=${encodeURIComponent(n)}`;
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        const feeds = Array.isArray(json.feeds) ? json.feeds : [];
+        if (!feeds.length) {
+          $('historyStatus').textContent = 'ThingSpeak chưa có bản ghi nào cho kênh này.';
+          $('historyEmpty').classList.remove('hidden');
+          state.chart.data.labels = [];
+          state.chart.data.datasets.forEach((ds) => { ds.data = []; });
+          state.chart.update('none');
+          return;
+        }
+        const withDay = Number(n) >= 100;
+        const labels = feeds.map((f) => new Date(f.created_at).toLocaleString('vi-VN', withDay
+          ? { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }
+          : { hour: '2-digit', minute: '2-digit' }));
+        const series = [1, 4, 5].map((field) => feeds.map((f) => {
+          const v = Number(f[`field${field}`]);
+          return Number.isFinite(v) && f[`field${field}`] !== null && f[`field${field}`] !== '' ? v : null;
+        }));
+        state.chart.data.labels = labels;
+        state.chart.data.datasets.forEach((ds, i) => { ds.data = series[i]; });
+        state.chart.update('none');
+        $('historyEmpty').classList.add('hidden');
+        $('historyStatus').textContent = `Đã tải ${feeds.length} mẫu · cập nhật lúc ${new Date().toLocaleTimeString('vi-VN')}`;
+      } catch (err) {
+        $('historyStatus').textContent = `Lỗi tải dữ liệu: ${err.message || err}`;
+        $('historyEmpty').classList.remove('hidden');
+        toast(`ThingSpeak: ${err.message || err}`, 'error');
+      }
+    }
+
+    $('refreshHistory').addEventListener('click', loadHistory);
+    $('resultsSelect').addEventListener('change', loadHistory);
+
+    /* ============================================================
+       10. TAB / THEME / MODAL CÀI ĐẶT
+       ============================================================ */
+    function switchTab(name) {
+      ['overview', 'calibration', 'history'].forEach((tab) => $(`tab-${tab}`).classList.toggle('hidden', tab !== name));
+      document.querySelectorAll('[data-tab]').forEach((btn) => {
+        const active = btn.dataset.tab === name;
+        btn.className = 'tab-btn flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition sm:text-sm ' + (active
+          ? 'bg-slate-100 text-emerald-700 shadow-sm dark:bg-slate-800 dark:text-emerald-300'
+          : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100');
+      });
+      if (name === 'history') loadHistory();
+      if (window.lucide) lucide.createIcons();
+    }
+    document.querySelectorAll('[data-tab]').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+
+    function applyTheme() {
+      const light = localStorage.getItem(THEME_KEY) === 'light';
+      document.documentElement.classList.toggle('dark', !light);
+      $('iconMoon').classList.toggle('hidden', light);
+      $('iconSun').classList.toggle('hidden', !light);
+      applyChartTheme();
+    }
+    $('themeToggle').addEventListener('click', () => {
+      const next = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+      localStorage.setItem(THEME_KEY, next);
+      applyTheme();
+    });
+
+    function openSettings() {
+      $('cfgDatabaseUrl').value = config.databaseURL;
+      $('cfgApiKey').value = config.apiKey;
+      $('cfgChannelId').value = config.channelId;
+      $('cfgReadKey').value = config.readApiKey;
+      $('settingsModal').classList.remove('hidden');
+      $('settingsModal').classList.add('flex');
+    }
+    function closeSettings() {
+      $('settingsModal').classList.add('hidden');
+      $('settingsModal').classList.remove('flex');
+    }
+    $('settingsBtn').addEventListener('click', openSettings);
+    $('openSettingsFromBanner').addEventListener('click', openSettings);
+    $('closeSettings').addEventListener('click', closeSettings);
+    $('settingsModal').addEventListener('click', (e) => { if (e.target === $('settingsModal')) closeSettings(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSettings(); });
+
+    $('saveConfig').addEventListener('click', async () => {
+      config = {
+        databaseURL: $('cfgDatabaseUrl').value.trim(),
+        apiKey: $('cfgApiKey').value.trim(),
+        channelId: $('cfgChannelId').value.trim(),
+        readApiKey: $('cfgReadKey').value.trim()
+      };
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(config)); } catch (_) {}
+      closeSettings();
+      renderConfigBanner();
+      await initFirebase();
+      loadHistory();
+      toast('Đã lưu cấu hình Cloud vào trình duyệt', 'success');
+    });
+
+    function renderConfigBanner() {
+      const { dbOk, tsOk } = configStatus();
+      const missing = [];
+      if (!dbOk) missing.push('Firebase Database URL');
+      if (!tsOk) missing.push('ThingSpeak Channel ID / Read API Key');
+      $('configBanner').classList.toggle('hidden', missing.length === 0);
+      $('configBannerText').textContent = missing.length
+        ? `Chưa cấu hình: ${missing.join(', ')}. Dashboard vẫn hiển thị giao diện nhưng chưa có dữ liệu thật.`
+        : '';
+    }
+
+    /* ============================================================
+       11. KHỞI ĐỘNG
+       ============================================================ */
+    applyTheme();
+    switchTab('overview');   // gọi để set class cho tab active (không tải ThingSpeak lúc đầu)
+    renderConfigBanner();
+    renderAll();
+    initFirebase();
+
+    // Cập nhật trạng thái heartbeat mỗi giây (không cần chờ onValue)
+    setInterval(renderHeartbeat, 1000);
+
+    // Vẽ lại icon Lucide sau khi CDN đã sẵn sàng (phòng trường hợp script chưa tải xong)
+    if (window.lucide) lucide.createIcons();
+  </script>
+</body>
+</html>
