@@ -1067,7 +1067,7 @@
         data: {
           labels: [],
           datasets: [
-            { label: 'Nhiệt độ (°C)', data: [], borderColor: '#f97316', backgroundColor: '#f97316', yAxisID: 'y', tension: 0.35, pointRadius: 0, borderWidth: 2 },
+            { label: 'Nhiệt độ (°C)', data: [], borderColor: '#f97316', backgroundColor: '#f97316', yAxisID: 'y', tension: 0.35, pointRadius: 0, borderWidth: 2, hidden: false },
             { label: 'Độ ẩm đất (%)', data: [], borderColor: '#22c55e', backgroundColor: '#22c55e', yAxisID: 'y', tension: 0.35, pointRadius: 0, borderWidth: 2 },
             { label: 'Ánh sáng (lux)', data: [], borderColor: '#fbbf24', backgroundColor: '#fbbf24', yAxisID: 'y1', tension: 0.35, pointRadius: 0, borderWidth: 2 }
           ]
@@ -1124,9 +1124,18 @@
         }));
         state.chart.data.labels = labels;
         state.chart.data.datasets.forEach((ds, i) => { ds.data = series[i]; });
+        /* Ẩn đường Nhiệt độ nếu BME280 lỗi (faultMask & 1) hoặc toàn bộ chuỗi = 0,
+         * chỉ hiện các cảm biến đang hoạt động thật (Độ ẩm đất % + Ánh sáng lux). */
+        const tempSeries = series[0];
+        const fm = Number.isFinite(state.data.faultMask) ? state.data.faultMask : 0;
+        const bmeFault = (fm & 1) !== 0;
+        const tempAllZero = tempSeries.length > 0 && tempSeries.every(v => v === 0 || v === null);
+        const hideTemp = bmeFault || tempAllZero;
+        if (state.chart.data.datasets[0]) state.chart.data.datasets[0].hidden = hideTemp;
         state.chart.update('none');
         $('historyEmpty').classList.add('hidden');
-        $('historyStatus').textContent = `Đã tải ${feeds.length} mẫu · cập nhật lúc ${new Date().toLocaleTimeString('vi-VN')}`;
+        const hiddenNote = hideTemp ? ' · đã ẩn Nhiệt độ (BME280 lỗi/chuỗi=0)' : '';
+        $('historyStatus').textContent = `Đã tải ${feeds.length} mẫu · cập nhật lúc ${new Date().toLocaleTimeString('vi-VN')}${hiddenNote}`;
       } catch (err) {
         $('historyStatus').textContent = `Lỗi tải dữ liệu: ${err.message || err}`;
         $('historyEmpty').classList.remove('hidden');
