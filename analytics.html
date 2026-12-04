@@ -405,8 +405,18 @@
       charts: {},
       liveTimer: null,
       editingId: null,
-      usingFallback: false
+      usingFallback: false,
+      /* mode tĩnh GitHub Pages (không server/MySQL) */
+      staticLogs: [],
+      datasetLoaded: false,
+      sensorLogsCount: null,
+      dalatWeatherRows: 0
     };
+
+    function updateSumLogs() {
+      const el = $('sumLogs');
+      if (el) el.textContent = intFmt(state.logs.length);
+    }
 
     /* ---------------- helpers ---------------- */
     const num = (v) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v))) ? null : Number(v);
@@ -526,9 +536,11 @@
       $('sumTempDetail').textContent = `${fmt(temp.min ?? overview.temperature_min_c, 1, '°C')} → ${fmt(temp.max ?? overview.temperature_max_c, 1, '°C')}`;
       $('sumRain').textContent = fmt(rain.total, 0, ' mm');
       $('sumHum').textContent = `Độ ẩm TB ${fmt(hum.avg ?? overview.humidity_avg_pct, 1, '%')}`;
+      $('sumLogs').textContent = intFmt(state.logs.length || 0);
     }
 
     async function loadSummary() {
+      /* Ưu tiên local server MySQL (API như cũ); nếu không chạy -> file JSON tĩnh. */
       try {
         const data = await api('/api/summary');
         state.summary = data;
@@ -539,35 +551,48 @@
         renderAll();
         toast('Đã tải dữ liệu khí hậu từ MySQL/JSON.', 'success');
       } catch (err) {
-        console.warn('API summary lỗi, thử file JSON tĩnh:', err);
+        console.warn('API summary lỗi, dùng file JSON tĩnh data/dalat_dataset.json:', err);
         try {
-          const res = await fetch('exports/dalat_summary_for_ai.json', { cache: 'no-store' });
+          const res = await fetch('data/dalat_dataset.json', { cache: 'no-store' });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
           state.summary = data;
           state.monthly = Array.isArray(data.monthly) ? data.monthly : [];
           state.daily = Array.isArray(data.daily) ? data.daily : [];
           state.usingFallback = true;
+          state.datasetLoaded = true;
+          /* nhật ký cảm biến tĩnh + sẽ bổ sung live Firebase */
+          state.staticLogs = Array.isArray(data.sensor_logs) ? data.sensor_logs.slice() : [];
+          state.logs = state.staticLogs.slice();
+          state.sensorLogsCount = data.sensor_logs_rows ?? state.logs.length;
+          state.dalatWeatherRows = data.dalat_weather_rows ?? (data.dataset && data.dataset.row_count) ?? 0;
           applySummaryToCards();
           renderAll();
-          toast('Đang dùng file JSON tĩnh (chưa kết nối được server/MySQL).', 'warn');
+          setBadge('db', true, 'MySQL Dataset: Đã tải (3 năm)');
+          toast('MySQL Dataset: Đã tải (3 năm) · dữ liệu tĩnh + Firebase/ThingSpeak.', 'success');
         } catch (err2) {
           console.error(err2);
           $('sumRows').textContent = '—';
-          toast('Không tải được dữ liệu. Hãy chạy scripts/analytics_server.py.', 'error');
+          /* không để đỏ "Hãy chạy scripts/analytics_server.py" khi có dataset tĩnh; chỉ log */
+          toast('Không tải được data/dalat_dataset.json.', 'warn');
         }
       }
     }
 
     async function loadHealth() {
-      try {
-        const data = await api('/api/health');
-        setBadge('db', true, `MySQL: ${intFmt(data.dalat_weather_rows)} khí hậu · ${intFmt(data.sensor_logs_rows)} logs`);
-        $('sumLogs').textContent = intFmt(data.sensor_logs_rows);
-      } catch (err) {
-        setBadge('db', false, 'MySQL: chưa kết nối');
-        $('sumLogs').textContent = '—';
+      /* Local server + MySQL như cũ */
+      if (!state.usingFallback) {
+        try {
+          const data = await api('/api/health');
+          setBadge('db', true, `MySQL: ${intFmt(data.dalat_weather_rows)} khí hậu · ${intFmt(data.sensor_logs_rows)} logs`);
+          $('sumLogs').textContent = intFmt(data.sensor_logs_rows);
+          return;
+        } catch (err) { /* rơi xuống fallback tĩnh */ }
       }
+      /* GitHub Pages / local server không chạy -> dataset tĩnh đã tải (KHÔNG đỏ 'MySQL: chưa kết nối') */
+      const logsCount = state.sensorLogsCount ?? state.logs.length ?? 0;
+      setBadge('db', true, 'MySQL Dataset: Đã tải (3 năm)');
+      $('sumLogs').textContent = intFmt(logsCount);
     }
 
     /* ---------------- charts ---------------- */
@@ -783,13 +808,12 @@
 
     async function loadLogs() {
       if (state.usingFallback) {
-        try {
-          const res = await fetch('exports/dalat_summary_for_ai.json', { cache: 'no-store' });
-          const data = await res.json();
-          if (!state.summary) state.summary = data;
-        } catch (_) {}
-        state.logs = [];
+        /* Không xoá sạch: dùng sensor_logs tĩnh + các dòng giả lập trong bộ nhớ */
+        if (!Array.isArray(state.logs) || !state.logs.length) {
+          state.logs = (state.staticLogs || []).slice();
+        }
         renderLogs();
+        $('sumLogs').textContent = intFmt(state.logs.length);
         return;
       }
       try {
@@ -831,10 +855,6 @@
 
     $('logForm').addEventListener('submit', async (event) => {
       event.preventDefault();
-      if (state.usingFallback) {
-        toast('Cần chạy scripts/analytics_server.py + MySQL để thêm/sửa/xóa.', 'error');
-        return;
-      }
       const payload = {
         device_id: $('formDevice').value.trim() || 'SIM-DEMO',
         source_type: $('formSource').value,
@@ -847,6 +867,23 @@
         pump_state: $('formPump').checked ? 1 : 0,
         light_state: $('formLight').checked ? 1 : 0
       };
+      /* Mode tĩnh GitHub Pages: không cần MySQL/analytics_server.py, thêm/sửa trong bộ nhớ trình duyệt. */
+      if (state.usingFallback) {
+        if (state.editingId) {
+          const idx = state.logs.findIndex((r) => String(r.id) === String(state.editingId));
+          if (idx >= 0) state.logs[idx] = { ...state.logs[idx], ...payload, id: state.editingId };
+          toast('Đã cập nhật bản ghi (chế độ tĩnh).', 'success');
+        } else {
+          const maxId = state.logs.reduce((m, r) => Math.max(m, Number(r.id) || 0), 0);
+          state.logs.unshift({ ...payload, id: maxId + 1, created_at: new Date().toISOString() });
+          toast('Đã thêm dòng giả lập (chế độ tĩnh, trong trình duyệt).', 'success');
+        }
+        closeModal();
+        renderLogs();
+        renderAll();
+        updateSumLogs();
+        return;
+      }
       try {
         if (state.editingId) {
           await api(`/api/sensor-logs/${state.editingId}`, { method: 'PUT', body: JSON.stringify(payload) });
@@ -871,6 +908,14 @@
         if (row) openModal(row);
       } else if (deleteId) {
         if (!confirm(`Xóa bản ghi #${deleteId}?`)) return;
+        /* Mode tĩnh: xóa trong bộ nhớ */
+        if (state.usingFallback) {
+          state.logs = state.logs.filter((r) => String(r.id) !== String(deleteId));
+          renderLogs();
+          updateSumLogs();
+          toast('Đã xóa bản ghi (chế độ tĩnh).', 'success');
+          return;
+        }
         try {
           await api(`/api/sensor-logs/${deleteId}`, { method: 'DELETE' });
           toast('Đã xóa bản ghi.', 'success');
@@ -1009,6 +1054,38 @@
       $('liveAiState').textContent = ai ? `AI: ${typeof ai === 'object' ? JSON.stringify(ai) : ai}` : 'AI: —';
     }
 
+    /* ThingSpeak live (kênh 3609019) bổ sung nhật ký cảm biến esp32_live, kết hợp Firebase + dataset tĩnh */
+    const THINGSPEAK_CHANNEL = '3609019';
+    const THINGSPEAK_READ_KEY = '2U8231ZNFCV8SQN3';
+    async function loadThingSpeak() {
+      try {
+        const url = `https://api.thingspeak.com/channels/${THINGSPEAK_CHANNEL}/feeds.json?api_key=${encodeURIComponent(THINGSPEAK_READ_KEY)}&results=50`;
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const j = await res.json();
+        const feeds = Array.isArray(j.feeds) ? j.feeds : [];
+        const tsLogs = feeds.map((f, idx) => ({
+          id: 'ts-' + String(f.entry_id ?? idx),
+          device_id: 'GH-NODE-01',
+          temperature: num(f.field1),          /* field1 nhiệt độ °C */
+          humidity: num(f.field2),             /* field2 độ ẩm không khí % */
+          /* field3 áp suất hPa không có trong sensor_logs, giữ cho export */
+          pressure: num(f.field3),
+          soil_moisture: num(f.field4),        /* field4 độ ẩm đất % */
+          light_lux: num(f.field5),            /* field5 ánh sáng lux */
+          fan_state: 0, pump_state: 0, light_state: 0,
+          source_type: 'esp32_live',
+          recorded_at: String(f.created_at || '').replace('T', ' ').slice(0, 19),
+          created_at: String(f.created_at || '').replace('T', ' ').slice(0, 19)
+        }));
+        /* merge, tránh trùng id; không xoá dữ liệu tĩnh/live Firebase */
+        const base = (state.logs || []).filter((r) => !String(r.id || '').startsWith('ts-'));
+        state.logs = base.concat(tsLogs).sort((a, b) => String(b.recorded_at || '').localeCompare(String(a.recorded_at || '')));
+        renderLogs();
+        updateSumLogs();
+      } catch (e) { /* ThingSpeak tuỳ chọn, không chặn dataset tĩnh/Firebase */ }
+    }
+
     async function loadLive() {
       try {
         let payload = null;
@@ -1070,9 +1147,10 @@
       if (window.lucide) window.lucide.createIcons();
       syncThemeIcon();
       loadHealth();
-      loadSummary().then(() => loadLogs());
+      loadSummary().then(() => { loadLogs(); loadThingSpeak(); });
       loadLive();
       state.liveTimer = setInterval(loadLive, 5000);
+      setInterval(loadThingSpeak, 60000);
       setInterval(loadHealth, 60000);
     }
 
