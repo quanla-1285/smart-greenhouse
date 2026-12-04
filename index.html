@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Dashboard giám s và điều khiển Smart Greenhouse - Nhà kính thông minh AI chạy trên ESP32 thật" />
+  <meta name="description" content="Dashboard giám sát và điều khiển Smart Greenhouse - Nhà kính thông minh AI chạy trên ESP32 thật" />
   <title>Smart Greenhouse · Nhà kính thông minh AI</title>
 
   <!-- ============================================================
@@ -114,7 +114,7 @@
 
     <div id="offlineBanner" class="hidden flex-wrap items-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
       <i data-lucide="wifi-off" class="h-4 w-4 shrink-0 pulse-dot"></i>
-      <span>Mất kết nối phần cứng — ESP32 không cập nhật <code>last_seen</code> trong 10 giây.</span>
+      <span>Mất kết nối phần cứng — ESP32 không cập nhật <code>last_seen</code> trong 35 giây.</span>
       <span id="lastSeenText" class="ml-auto text-xs font-normal opacity-80"></span>
     </div>
 
@@ -516,17 +516,17 @@
        1. CẤU HÌNH MẶC ĐỊNH — sửa trực tiếp ở đây nếu muốn hard-code
        ============================================================ */
     const DEFAULT_CONFIG = {
-  databaseURL: 'https://smart-greenhouse-8c1c8-default-rtdb.asia-southeast1.firebasedatabase.app',
-  apiKey: '',
-  channelId: '',
-  readApiKey: ''
-};
+      databaseURL: 'https://smart-greenhouse-8c1c8-default-rtdb.asia-southeast1.firebasedatabase.app',
+      apiKey: '',
+      channelId: '3609019',
+      readApiKey: '2U8231ZNFCV8SQN3'
+    };
 
     const STORAGE_KEY = 'smartGreenhouse.cloudConfig.v1';
     const THEME_KEY = 'sg.theme';
     const DEVICE_ID = 'GH-NODE-01';
     const ROOT = `greenhouse/devices/${DEVICE_ID}`;
-    const OFFLINE_MS = 35000;   // quá 10s không có heartbeat → mất kết nối phần cứng
+    const OFFLINE_MS = 35000;   // quá 35s không có heartbeat → mất kết nối phần cứng
 
     // Các path Firebase được lắng nghe. Primary = ROOT (firmware v2);
     // các path còn lại hỗ trợ firmware bản rút gọn /control, /ai_config, …
@@ -547,16 +547,28 @@
     const normSeason = (v) => (['RAINY', 'WINTER', 'SPRING', 'AUTUMN'].includes(String(v || '').toUpperCase()) ? 'RAINY' : 'DRY');
 
     function loadConfig() {
-      try { return { ...DEFAULT_CONFIG, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') }; }
-      catch (_) { return { ...DEFAULT_CONFIG }; }
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {};
+        // Nếu cấu hình cũ lưu giá trị rỗng, dùng lại giá trị mặc định của dự án.
+        for (const key of ['databaseURL', 'channelId', 'readApiKey']) {
+          if (!String(saved[key] || '').trim()) delete saved[key];
+        }
+        return { ...DEFAULT_CONFIG, ...saved };
+      } catch (_) {
+        return { ...DEFAULT_CONFIG };
+      }
     }
     let config = loadConfig();
 
     function configStatus() {
-  const dbOk = /^https:\/\/[^/]+$/.test(String(config.databaseURL).trim()) && /firebase/i.test(config.databaseURL);
-  const tsOk = true; // Tắt kiểm tra ThingSpeak vì hệ thống dùng hoàn toàn Firebase
-  return { dbOk, tsOk };
-}
+      // Chỉ yêu cầu Firebase hợp lệ; ThingSpeak là tùy chọn khi dùng Firebase.
+      const dbOk = /^https:\/\/[^/]+$/.test(String(config.databaseURL).trim()) && /firebase/i.test(config.databaseURL);
+      return { dbOk };
+    }
+
+    function isThingSpeakConfigured() {
+      return Boolean(String(config.channelId || '').trim() && String(config.readApiKey || '').trim());
+    }
 
     /* ============================================================
        3. TRẠNG THÁI ỨNG DỤNG
@@ -1033,9 +1045,8 @@
 
     async function loadHistory() {
       ensureChart();
-      const { tsOk } = configStatus();
-      if (!tsOk) {
-        $('historyStatus').textContent = 'Chưa cấu hình ThingSpeak (Channel ID / Read API Key).';
+      if (!isThingSpeakConfigured()) {
+        $('historyStatus').textContent = 'ThingSpeak chưa cấu hình (không bắt buộc khi dùng Firebase).';
         $('historyEmpty').classList.remove('hidden');
         return;
       }
@@ -1142,10 +1153,9 @@
     });
 
     function renderConfigBanner() {
-      const { dbOk, tsOk } = configStatus();
+      const { dbOk } = configStatus();
       const missing = [];
       if (!dbOk) missing.push('Firebase Database URL');
-      if (!tsOk) missing.push('ThingSpeak Channel ID / Read API Key');
       $('configBanner').classList.toggle('hidden', missing.length === 0);
       $('configBannerText').textContent = missing.length
         ? `Chưa cấu hình: ${missing.join(', ')}. Dashboard vẫn hiển thị giao diện nhưng chưa có dữ liệu thật.`
