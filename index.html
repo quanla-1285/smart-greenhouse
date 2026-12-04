@@ -204,6 +204,9 @@
         </article>
       </div>
 
+      <!-- Cảm biến mất kết nối (thu gọn, không hiện 0.0 cảnh báo đỏ ở lưới chính) -->
+      <div id="sensorFaults" class="hidden rounded-2xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200"></div>
+
       <!-- Trạng thái thời tiết ngoài trời (Rain Sensor) -->
       <div id="rainBanner" class="flex flex-wrap items-center gap-3 rounded-2xl border border-sky-200 bg-sky-50 p-4 transition-colors dark:border-sky-900 dark:bg-sky-950/40">
         <div class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-300">
@@ -698,6 +701,8 @@
         lux: num(first(tele.light?.lux, tele.lux, tele.luxLux)),
         co2: num(first(tele.air?.co2Ppm, tele.co2, tele.co2ppm)),
         co2Valid: first(tele.air?.co2Valid, tele.co2Valid),
+        faultMask: num(first(tele.quality?.faultMask, tele.faultMask)),
+        /* bit0=BME280 bit1=BH1750 bit2=CO2 (khớp firmware main.c) */
         rainPct: num(first(tele.rain?.levelPct, tele.rainPct, tele.rain)),
         rainDetected: first(tele.rain?.detected, tele.rainDetected),
         // Một số firmware cũ gửi epoch giây (10 chữ số) → quy đổi về mili-giây
@@ -757,22 +762,64 @@
     };
 
     function renderSensors() {
+      const d = state.data;
+      const fm = Number.isFinite(d.faultMask) ? d.faultMask : 0;
+      /* Hardware fault theo firmware main.c:
+         bit0=1 BME280 (nhiệt/ẩm/áp) ; bit1=2 BH1750 (lux) ; bit2=4 MH-Z19B CO2 */
+      const bmeAllZero = (d.temp === 0 && d.hum === 0 && d.pressure === 0);
+      const bmeFault = ((fm & 1) !== 0) || bmeAllZero;
+      const hidden = {
+        temp: bmeFault,
+        hum: bmeFault,
+        pressure: bmeFault,
+        lux: ((fm & 2) !== 0),
+        co2: ((fm & 4) !== 0) || (d.co2Valid === false)
+      };
+
       Object.entries(SENSOR_META).forEach(([key, meta]) => {
-        const value = state.data[key];
-        const isAlert = value !== null && meta.alert(value);
+        const value = d[key];
+        const isHidden = hidden[key] === true;
+        const isAlert = !isHidden && value !== null && meta.alert(value);
         $(`v-${key}`).textContent = fmt(value, meta.digits);
         const badge = $(`badge-${key}`);
-        badge.textContent = value === null ? '—' : (isAlert ? 'Cảnh báo' : 'Bình thường');
+        badge.textContent = isHidden ? '—' : (value === null ? '—' : (isAlert ? 'Cảnh báo' : 'Bình thường'));
         badge.className = 'rounded-full px-2 py-0.5 text-[10px] font-semibold ' + (isAlert
           ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
           : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300');
-        $(`card-${key}`).className = 'rounded-2xl border bg-white p-4 shadow-sm transition-colors ' + (isAlert
+        const card = $(`card-${key}`);
+        card.className = 'rounded-2xl border bg-white p-4 shadow-sm transition-colors ' + (isAlert
           ? 'border-rose-400 dark:border-rose-700 ring-1 ring-rose-200 dark:ring-rose-900'
           : 'border-slate-200 dark:border-slate-800');
+        /* chỉ hiển thị thẻ cảm biến đang hoạt động */
+        card.style.display = isHidden ? 'none' : '';
       });
 
-      $('s-soil').textContent = `Raw ADC ${state.data.soilRaw === null ? '—' : Math.round(state.data.soilRaw)} · GPIO34`;
-      $('s-co2').textContent = state.data.co2Valid === false ? 'MH-Z19B đang làm nóng' : 'MH-Z19B · UART2';
+      /* --- Độ ẩm đất GPIO34: nếu % = 0 nhưng rawAdc hợp lệ thì hiện raw để biết cảm biến đang đọc sống --- */
+      const soilRaw = d.soilRaw;
+      const rawValid = soilRaw !== null && Number.isFinite(soilRaw) && soilRaw >= 500 && soilRaw <= 4000;
+      const rawTxt = soilRaw === null ? '—' : Math.round(soilRaw);
+      const soilUncal = rawValid && (d.soil === 0 || d.soil === null);
+      let soilSub = `Raw ADC ${rawTxt} · GPIO34`;
+      if (rawValid) {
+        soilSub = `<span class="font-semibold ${soilUncal ? 'text-amber-500' : 'text-emerald-500'}">Raw ADC ${rawTxt}</span> · GPIO34` +
+                  (soilUncal ? `<span class="opacity-70"> · cảm biến đang đọc, cần hiệu chuẩn</span>` : ``);
+      }
+      $('s-soil').innerHTML = soilSub;
+
+      $('s-co2').textContent = hidden.co2 ? 'Mất kết nối cảm biến' : 'MH-Z19B · UART2';
+
+      /* Khu vực thu gọn "Mất kết nối cảm biến" ở cuối, thay vì hiện 0.0 cảnh báo đỏ ở lưới chính */
+      const sf = $('sensorFaults');
+      if (sf) {
+        const list = [];
+        if (bmeFault) list.push('BME280 (Nhiệt độ · Ẩm không khí · Áp suất)');
+        if (hidden.lux) list.push('BH1750 (Ánh sáng)');
+        if (hidden.co2) list.push('MH-Z19B CO₂');
+        sf.classList.toggle('hidden', list.length === 0);
+        sf.innerHTML = list.length === 0 ? '' :
+          `<details><summary class="cursor-pointer font-semibold">Mất kết nối cảm biến (${list.length})</summary>` +
+          `<ul class="mt-1 list-disc space-y-0.5 pl-5">${list.map(x => `<li>${x}</li>`).join('')}</ul></details>`;
+      }
 
       const wet = state.data.rainDetected === true || state.data.rainDetected === 'true' ||
                   (state.data.rainPct !== null && state.data.rainPct > 15);
