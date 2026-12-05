@@ -232,6 +232,9 @@
       </p>
     </section>
 
+    <!-- Mô hình AI Dự đoán & Đề xuất Giải pháp (100% client-side, GitHub Pages) -->
+    <section id="aiPredictBlock" class="rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm transition-colors dark:border-emerald-900/50 dark:bg-slate-900"></section>
+
     <!-- ========================= CHARTS ========================= -->
     <section class="grid gap-4 xl:grid-cols-3">
       <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 xl:col-span-2">
@@ -1024,6 +1027,9 @@
       const hum = num(air.humPct ?? telemetry.humidity ?? telemetry.hum);
       const soilPct = num(soil.moisturePct ?? telemetry.soilMoisture ?? telemetry.soilPct ?? telemetry.soil);
       const lux = num(light.lux ?? telemetry.lux ?? telemetry.lightLux);
+      /* expose cho module AI client-side */
+      state.liveTelemetry = telemetry;
+      state.faultMask = num((telemetry.quality || {}).faultMask);
       const co2 = num(telemetry.co2?.ppm ?? telemetry.co2 ?? telemetry.co2Ppm);
 
       $('liveTemp').textContent = fmt(temp, 1, '°C');
@@ -1104,6 +1110,7 @@
           return;
         }
         updateLive(payload);
+        renderAIPredict();
       } catch (err) {
         setBadge('fb', false, 'Firebase: lỗi mạng');
       }
@@ -1117,7 +1124,20 @@
       renderSeasonChart();
       renderDailyTable();
       renderLogs();
+      renderAIPredict();
     }
+
+    /* ---------------- Mô hình AI Dự đoán & Đề xuất Giải pháp (client-side) ---------------- */
+    function renderAIPredict() {
+      try {
+        if (window.SGAIPredict && $('aiPredictBlock')) {
+          window.__SG_ANALYTICS_STATE__ = state;
+          window.__SG_ANALYTICS_STATE__.faultMask = state.faultMask;
+          window.SGAIPredict.render($('aiPredictBlock'));
+        }
+      } catch (e) { console.warn('AI predict render lỗi', e); }
+    }
+    window.renderAIPredict = renderAIPredict;
 
     function applyFilters() {
       readFilters();
@@ -1157,5 +1177,6 @@
     document.addEventListener('DOMContentLoaded', init);
   })();
   </script>
+<script src="ai_predict.js"></script>
 </body>
 </html>
