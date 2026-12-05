@@ -70,36 +70,63 @@
     return d;
   }
 
-  // ---------- so khớp cùng ngày/tháng ±3 ngày qua mọi năm ----------
+  // ---------- so khớp cùng ngày/tháng ±N ngày qua mọi năm ----------
+  // Parse robust: ISO hoặc 'YYYY-MM-DD HH:mm:ss' / 'YYYY-MM-DD' / Date / ms.
+  // Tách rõ month(1..12) & day(1..31); KHÔNG nhầm DD/MM vs MM/DD.
+  function _dateParts(x) {
+    if (x === null || x === undefined) return null;
+    if (x instanceof Date) { if (isNaN(x.getTime())) return null; return { month: x.getMonth() + 1, day: x.getDate(), year: x.getFullYear(), hour: x.getHours(), ms: x.getTime() }; }
+    if (typeof x === 'number') { var dn = new Date(x); if (isNaN(dn.getTime())) return null; return { month: dn.getMonth() + 1, day: dn.getDate(), year: dn.getFullYear(), hour: dn.getHours(), ms: dn.getTime() }; }
+    var s = String(x).trim(); if (!s) return null;
+    s = s.replace(/^\uFEFF/, '');
+    // định dạng năm trước (YYYY-MM-DD / YYYY/MM/DD) -> KHÔNG nhầm DD/MM
+    var m = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})(?:[T\s](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?(?:\.\d+)?(?:Z|[+-]\d{1,2}:?\d{2})?)?/);
+    if (m) {
+      var year = +m[1], month = +m[2], day = +m[3];
+      var hour = m[4] != null ? +m[4] : 0, min = m[5] != null ? +m[5] : 0, sec = m[6] != null ? +m[6] : 0;
+      if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+      var dd = new Date(year, month - 1, day, hour, min, sec);
+      if (isNaN(dd.getTime())) return null;
+      return { month: month, day: day, year: year, hour: hour, ms: dd.getTime() };
+    }
+    var t = Date.parse(s.replace(' ', 'T'));
+    if (isNaN(t)) return null; var d = new Date(t);
+    return { month: d.getMonth() + 1, day: d.getDate(), year: d.getFullYear(), hour: d.getHours(), ms: t };
+  }
+  function _recDate(row) {
+    return _dateParts(row.recorded_at || row.recordedAt || row.date || row.day || row.timestamp || row.created_at || row.time || '');
+  }
+  function _recTs(row) { var p = _recDate(row); return p ? p.ms : NaN; }
+
   function dayOfYearDistance(a, b) {
-    // khoảng cách vòng tròn theo ngày trong năm (không tính năm)
-    function mmdd(ts) { var d = new Date(ts); return d.getMonth() * 31 + d.getDate(); }
-    var x = mmdd(a), y = mmdd(b); var diff = Math.abs(x - y);
-    return Math.min(diff, 12 * 31 - diff);
+    var pa = _dateParts(a), pb = _dateParts(b); if (!pa || !pb) return 999;
+    var da = new Date(2001, pa.month - 1, pa.day).getTime();
+    var db = new Date(2001, pb.month - 1, pb.day).getTime();
+    var diff = Math.abs(da - db) / 86400000;
+    return Math.min(diff, 365 - diff);
   }
   function yearsInData() {
-    var ys = {}; daily().forEach(function (r) { var y = num(r.year_no) || num(String(r.day || r.date || '').slice(0, 4)); if (y) ys[y] = true; });
-    hourly().forEach(function (r) { var y = num(String(r.recorded_at || r.day || r.date || '').slice(0, 4)); if (y) ys[y] = true; });
+    var ys = {};
+    daily().forEach(function (r) { var p = _recDate(r); var y = p ? p.year : (num(r.year_no) || null); if (y) ys[y] = true; });
+    hourly().forEach(function (r) { var p = _recDate(r); var y = p ? p.year : null; if (y) ys[y] = true; });
     return Object.keys(ys).map(Number).sort();
   }
 
-  // trả về mẫu hourly cùng kỳ cho 1 ngày; nếu không có hourly dùng daily aggregate
+  // ---------- mở rộng ±3 -> ±7 -> cùng tháng -> không bao giờ 0 ----------
   function analogSamples(target) {
-    var t = target.getTime();
-    var H = hourly();
-    if (H.length) {
-      return H.filter(function (r) {
-        var ts = Date.parse(String(r.recorded_at || r.day || r.date || '').replace(' ', 'T'));
-        if (isNaN(ts)) return false;
-        return dayOfYearDistance(t, ts) <= ANALOG_DAYS;
-      });
+    var H = hourly(); var D = daily();
+    var pool = H.length ? H : D;
+    var withDate = pool.filter(function (r) { return !!_recDate(r); });
+    function filterBy(t, days) { return withDate.filter(function (r) { return dayOfYearDistance(t, _recTs(r)) <= days; }); }
+    function filterByMonth(t) {
+      var tp = _dateParts(t); if (!tp) return [];
+      return withDate.filter(function (r) { var p = _recDate(r); return p && p.month === tp.month; });
     }
-    // fallback daily
-    return daily().filter(function (r) {
-      var day = String(r.day || r.date || '').slice(0, 10);
-      var ts = Date.parse(day + 'T00:00:00'); if (isNaN(ts)) return false;
-      return dayOfYearDistance(t, ts) <= ANALOG_DAYS;
-    });
+    var t = (target instanceof Date) ? target.getTime() : _dateParts(target).ms;
+    var picked = filterBy(t, ANALOG_DAYS); if (picked.length) return picked;
+    picked = filterBy(t, 7); if (picked.length) return picked;
+    picked = filterByMonth(t); if (picked.length) return picked;
+    return withDate.slice();   // không bao giờ 0 nếu dataset có dữ liệu
   }
 
   function avg(arr, key) { var v = arr.map(function (r) { return num(r[key]); }).filter(function (x) { return x !== null; }); return v.length ? v.reduce(function (a, b) { return a + b; }, 0) / v.length : null; }
@@ -113,7 +140,7 @@
     var temps = samples.map(function (r) { return num(r[tempKey]); }).filter(function (x) { return x !== null; });
     var perYear = {};
     samples.forEach(function (r) {
-      var y = num(String(r.recorded_at || r.day || r.date || '').slice(0, 4)) || num(r.year_no);
+      var _p = _recDate(r); var y = _p ? _p.year : (num(r.year_no) || 0);
       if (!perYear[y]) perYear[y] = { temp: [], hum: [], rain: [], count: 0 };
       var tv = num(r[tempKey]); if (tv !== null) perYear[y].temp.push(tv);
       var hv = num(r[humKey]); if (hv !== null) perYear[y].hum.push(hv);
@@ -149,10 +176,13 @@
   function hourlyCurve(samples, key, isDailyFallback) {
     var buckets = []; for (var h = 0; h < 24; h++) buckets.push([]);
     samples.forEach(function (r) {
-      var ts = Date.parse(String(r.recorded_at || r.day || r.date || '').replace(' ', 'T'));
-      var v = num(r[key]); if (isNaN(ts) || v === null) return;
-      var hr = new Date(ts).getHours();
-      buckets[hr].push(v);
+      var p = _recDate(r); var v = num(r[key]);
+      if (!p || v === null) {
+        // daily aggregate: rải đều 24h khi không có giờ
+        if (isDailyFallback && v !== null) { for (var hh = 0; hh < 24; hh++) buckets[hh].push(v); }
+        return;
+      }
+      buckets[p.hour].push(v);
     });
     return buckets.map(function (b, h) { return { hour: h, value: b.length ? round(b.reduce(function (a, x) { return a + x; }, 0) / b.length, 2) : null, count: b.length }; });
   }
@@ -328,7 +358,7 @@
     var fc = computeForecasts(cmp, live);
     var recs = buildRecommendations(cmp, live, fc);
     var bmeBad = bmeFaulty();
-    var mmdd = ('0' + (t.getMonth() + 1)).slice(-2) + '/' + ('0' + t.getDate()).slice(-2);
+    var mmdd = ('0' + t.getDate()).slice(-2) + '/' + ('0' + (t.getMonth() + 1)).slice(-2);
     var yearsTxt = cmp.years.length ? cmp.years.join(', ') : '—';
 
     var compareRows = cmp.perYear.length ? cmp.perYear.map(function (r) {
