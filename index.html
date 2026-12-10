@@ -132,11 +132,11 @@
     </nav>
 
     <!-- ------------------------------------------------------------
-         TAB 1: TỔNG QUAN — 6 cảm biến, thời tiết, relay, AI rule engine
+         TAB 1: TỔNG QUAN — 5 cảm biến, thời tiết, relay, AI rule engine
          ------------------------------------------------------------ -->
     <section id="tab-overview" class="space-y-6 fade-in">
-      <!-- 6 thẻ telemetry -->
-      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+      <!-- 5 thẻ telemetry -->
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <article id="card-soil" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-colors dark:border-slate-800 dark:bg-slate-900">
           <div class="flex items-start justify-between gap-1">
             <div class="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -190,17 +190,6 @@
           </div>
           <div class="mt-3 flex items-baseline gap-1"><span id="v-lux" class="text-2xl font-bold tabular-nums sm:text-3xl">—</span><span class="text-sm text-slate-400">lux</span></div>
           <p class="mt-1 truncate text-[11px] text-slate-400">BH1750 · high-res</p>
-        </article>
-
-        <article id="card-co2" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-colors dark:border-slate-800 dark:bg-slate-900">
-          <div class="flex items-start justify-between gap-1">
-            <div class="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              <i data-lucide="wind" class="h-4 w-4 shrink-0"></i><span>CO₂</span>
-            </div>
-            <span id="badge-co2" class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">—</span>
-          </div>
-          <div class="mt-3 flex items-baseline gap-1"><span id="v-co2" class="text-2xl font-bold tabular-nums sm:text-3xl">—</span><span class="text-sm text-slate-400">ppm</span></div>
-          <p id="s-co2" class="mt-1 truncate text-[11px] text-slate-400">MH-Z19B · UART2</p>
         </article>
       </div>
 
@@ -320,7 +309,7 @@
             </button>
           </div>
           <p id="aiHint" class="mt-3 rounded-lg bg-emerald-50 p-2.5 text-[11px] leading-relaxed text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-            ESP32 đọc cấu hình trong vòng 5 giây và tự điều chỉnh ngưỡng ẩm đất, nhiệt độ, CO₂ và ánh sáng.
+            ESP32 đọc cấu hình trong vòng 5 giây và tự điều chỉnh ngưỡng ẩm đất, nhiệt độ và ánh sáng.
           </p>
         </div>
       </div>
@@ -699,10 +688,7 @@
         hum: num(first(tele.air?.humPct, tele.humidity, tele.hum)),
         pressure: num(first(tele.air?.pressureHpa, tele.pressure)),
         lux: num(first(tele.light?.lux, tele.lux, tele.luxLux)),
-        co2: num(first(tele.air?.co2Ppm, tele.co2, tele.co2ppm)),
-        co2Valid: first(tele.air?.co2Valid, tele.co2Valid),
-        faultMask: num(first(tele.quality?.faultMask, tele.faultMask)),
-        /* bit0=BME280 bit1=BH1750 bit2=CO2 (khớp firmware main.c) */
+        faultMask: num(first(tele.quality?.faultMask, tele.faultMask)), /* bit0=BME280 bit1=BH1750 */
         rainPct: num(first(tele.rain?.levelPct, tele.rainPct, tele.rain)),
         rainDetected: first(tele.rain?.detected, tele.rainDetected),
         // Một số firmware cũ gửi epoch giây (10 chữ số) → quy đổi về mili-giây
@@ -757,23 +743,21 @@
       temp: { digits: 1, alert: (v) => v < 15 || v > 35 },
       hum: { digits: 1, alert: (v) => v < 40 || v > 88 },
       pressure: { digits: 0, alert: (v) => v < 980 || v > 1040 },
-      lux: { digits: 0, alert: (v) => v < 2000 },
-      co2: { digits: 0, alert: (v) => v > 1000 }
+      lux: { digits: 0, alert: (v) => v < 2000 }
     };
 
     function renderSensors() {
       const d = state.data;
       const fm = Number.isFinite(d.faultMask) ? d.faultMask : 0;
       /* Hardware fault theo firmware main.c:
-         bit0=1 BME280 (nhiệt/ẩm/áp) ; bit1=2 BH1750 (lux) ; bit2=4 MH-Z19B CO2 */
+         bit0=1 BME280 (nhiệt/ẩm/áp) ; bit1=2 BH1750 (lux) */
       const bmeAllZero = (d.temp === 0 && d.hum === 0 && d.pressure === 0);
       const bmeFault = ((fm & 1) !== 0) || bmeAllZero;
       const hidden = {
         temp: bmeFault,
         hum: bmeFault,
         pressure: bmeFault,
-        lux: ((fm & 2) !== 0),
-        co2: ((fm & 4) !== 0) || (d.co2Valid === false)
+        lux: ((fm & 2) !== 0)
       };
 
       Object.entries(SENSOR_META).forEach(([key, meta]) => {
@@ -806,15 +790,12 @@
       }
       $('s-soil').innerHTML = soilSub;
 
-      $('s-co2').textContent = hidden.co2 ? 'Mất kết nối cảm biến' : 'MH-Z19B · UART2';
-
       /* Khu vực thu gọn "Mất kết nối cảm biến" ở cuối, thay vì hiện 0.0 cảnh báo đỏ ở lưới chính */
       const sf = $('sensorFaults');
       if (sf) {
         const list = [];
         if (bmeFault) list.push('BME280 (Nhiệt độ · Ẩm không khí · Áp suất)');
         if (hidden.lux) list.push('BH1750 (Ánh sáng)');
-        if (hidden.co2) list.push('MH-Z19B CO₂');
         sf.classList.toggle('hidden', list.length === 0);
         sf.innerHTML = list.length === 0 ? '' :
           `<details><summary class="cursor-pointer font-semibold">Mất kết nối cảm biến (${list.length})</summary>` +

@@ -136,42 +136,42 @@
           <i data-lucide="refresh-cw" class="h-3.5 w-3.5"></i>Làm mới
         </button>
       </div>
-      <div class="grid gap-4 p-5 sm:grid-cols-2 xl:grid-cols-4">
-        <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-          <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Nhiệt độ không khí</p>
-          <p id="liveTemp" class="mt-1 text-2xl font-extrabold tabular-nums text-amber-600 dark:text-amber-400">—</p>
-        </div>
-        <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-          <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Độ ẩm không khí</p>
-          <p id="liveHum" class="mt-1 text-2xl font-extrabold tabular-nums text-sky-600 dark:text-sky-400">—</p>
-        </div>
-        <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-          <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Độ ẩm đất</p>
-          <p id="liveSoil" class="mt-1 text-2xl font-extrabold tabular-nums text-lime-600 dark:text-lime-400">—</p>
-        </div>
-        <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-          <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Ánh sáng</p>
-          <p id="liveLux" class="mt-1 text-2xl font-extrabold tabular-nums text-yellow-600 dark:text-yellow-400">—</p>
-        </div>
-        <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-          <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">CO₂</p>
-          <p id="liveCo2" class="mt-1 text-2xl font-extrabold tabular-nums text-teal-600 dark:text-teal-400">—</p>
-        </div>
-        <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-          <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Thiết bị chấp hành</p>
-          <div id="liveActuators" class="mt-2 flex flex-wrap gap-1.5 text-[11px]">
-            <span class="rounded-full bg-slate-100 px-2 py-0.5 dark:bg-slate-800">—</span>
+      <div class="space-y-4 p-5">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Nhiệt độ không khí</p>
+            <p id="liveTemp" class="mt-1 text-2xl font-extrabold tabular-nums text-amber-600 dark:text-amber-400">—</p>
+          </div>
+          <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Độ ẩm không khí</p>
+            <p id="liveHum" class="mt-1 text-2xl font-extrabold tabular-nums text-sky-600 dark:text-sky-400">—</p>
+          </div>
+          <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Độ ẩm đất</p>
+            <p id="liveSoil" class="mt-1 text-2xl font-extrabold tabular-nums text-lime-600 dark:text-lime-400">—</p>
+          </div>
+          <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Ánh sáng</p>
+            <p id="liveLux" class="mt-1 text-2xl font-extrabold tabular-nums text-yellow-600 dark:text-yellow-400">—</p>
           </div>
         </div>
-        <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-          <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Lần cuối online</p>
-          <p id="liveLastSeen" class="mt-1 text-sm font-bold tabular-nums">—</p>
-          <p id="liveUptime" class="text-[11px] text-slate-500 dark:text-slate-400">—</p>
-        </div>
-        <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-          <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Chế độ / AI</p>
-          <p id="liveMode" class="mt-1 text-sm font-bold">—</p>
-          <p id="liveAiState" class="text-[11px] text-slate-500 dark:text-slate-400">—</p>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Thiết bị chấp hành</p>
+            <div id="liveActuators" class="mt-2 flex flex-wrap gap-1.5 text-[11px]">
+              <span class="rounded-full bg-slate-100 px-2 py-0.5 dark:bg-slate-800">—</span>
+            </div>
+          </div>
+          <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Lần cuối online</p>
+            <p id="liveLastSeen" class="mt-1 text-sm font-bold tabular-nums">—</p>
+            <p id="liveUptime" class="text-[11px] text-slate-500 dark:text-slate-400">—</p>
+          </div>
+          <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Chế độ / AI</p>
+            <p id="liveMode" class="mt-1 text-sm font-bold">—</p>
+            <p id="liveAiState" class="text-[11px] text-slate-500 dark:text-slate-400">—</p>
+          </div>
         </div>
       </div>
     </section>
@@ -1030,13 +1030,11 @@
       /* expose cho module AI client-side */
       state.liveTelemetry = telemetry;
       state.faultMask = num((telemetry.quality || {}).faultMask);
-      const co2 = num(telemetry.co2?.ppm ?? telemetry.co2 ?? telemetry.co2Ppm);
 
       $('liveTemp').textContent = fmt(temp, 1, '°C');
       $('liveHum').textContent = fmt(hum, 1, '%');
       $('liveSoil').textContent = fmt(soilPct, 1, '%');
       $('liveLux').textContent = fmt(lux, 0, ' lux');
-      $('liveCo2').textContent = co2 === null ? '—' : intFmt(co2) + ' ppm';
 
       setActuatorChips(actuators);
 

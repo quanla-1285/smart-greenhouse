@@ -52,5 +52,5 @@ export async function attachFirebaseRealtime(onLive, onHistory) {
     const val = snap.val() || null;
     if (onHistory) onHistory(val);
   }));
-  return () => { unsubs.forEach((u) => { try { u(); } catch (_) {} }); try { await deleteApp(app); } catch (_) {} };
+  return async () => { unsubs.forEach((u) => { try { u(); } catch (_) {} }); try { await deleteApp(app); } catch (_) {} };
 }
