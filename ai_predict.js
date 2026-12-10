@@ -4,7 +4,7 @@
  *   - So khớp cùng ngày/tháng ±3 ngày qua mọi năm trong data/dalat_dataset.json.
  *   - Bảng đối chiếu lịch sử cùng ngày + dự báo +1h/+3h/+6h (độ ẩm đất, nhiệt độ,
  *     độ ẩm không khí, ánh sáng lux) kết hợp giá trị live Firebase GH-NODE-01.
- *   - Xử lý BME280 lỗi (temp==10.0 & hum==0.0): dùng dữ liệu nền cùng kỳ Đà Lạt.
+ *   - Xử lý DHT11 lỗi/chưa trả dữ liệu (cần tempC>0 & humPct>0 / không faultMask&1): dùng dữ liệu nền cùng kỳ Đà Lạt.
  *   - Đề xuất vận hành (tưới bơm giây, sương đêm, ánh sáng quang hợp) + nút
  *     "Áp dụng giải pháp AI ngay" đẩy actuators.desired + chế độ/AI lên Firebase.
  * Không cần server Python/MySQL. Tương thích GitHub Pages + Dark Mode hiện có.
@@ -54,11 +54,11 @@
     };
   }
 
-  // BME280 lỗi: temp==10.0 & hum==0.0 (hoặc faultMask&1) -> dùng nền cùng kỳ
-  function bmeFaulty() {
+  // DHT11 hợp lệ khi tempC > 0 && humPct > 0 && !(faultMask&1); không thì dùng nền cùng kỳ
+  function dhtFaulty() {
     var c = currentLive();
     if ((faultMask() & 1) !== 0) return true;
-    return (c.tempC === 10.0 && (c.humPct === 0.0 || c.humPct === null)) && c.pressureHpa === 0;
+    return !(c.tempC !== null && c.tempC > 0 && c.humPct !== null && c.humPct > 0);
   }
 
   // ---------- chọn ngày đích (mặc định hôm nay / filterToday 05/12) ----------
@@ -273,11 +273,11 @@
 
     var soilNow = live.soilPct;
     if (soilNow === null && live.soilRaw != null) soilNow = null; // raw không quy đổi; dùng lịch sử
-    // BME280 lỗi -> nhiệt/ẩm dùng nền lịch sử
-    var tempNow = live.tempC, humNow = live.humPct, bmeBad = bmeFaulty();
+    // DHT11 lỗi -> nhiệt/ẩm dùng nền lịch sử
+    var tempNow = live.tempC, humNow = live.humPct, dhtBad = dhtFaulty();
     var soilTrend = trendPerHour(soilCurve, curHour, soilNow);
-    var tempTrend = trendPerHour(tempCurve, curHour, bmeBad ? null : tempNow);
-    var humTrend = trendPerHour(humCurve, curHour, bmeBad ? null : humNow);
+    var tempTrend = trendPerHour(tempCurve, curHour, dhtBad ? null : tempNow);
+    var humTrend = trendPerHour(humCurve, curHour, dhtBad ? null : humNow);
     var luxTrend = trendPerHour(luxCurve, curHour, live.lux);
 
     function pack(curve, cur, trend, useHistOnly) {
@@ -287,8 +287,8 @@
     }
     return {
       soil: pack(soilCurve, soilNow, soilTrend, soilNow === null),
-      temp: pack(tempCurve, tempNow, tempTrend, bmeBad),
-      hum: pack(humCurve, humNow, humTrend, bmeBad),
+      temp: pack(tempCurve, tempNow, tempTrend, dhtBad),
+      hum: pack(humCurve, humNow, humTrend, dhtBad),
       lux: pack(luxCurve, live.lux, luxTrend, false),
       offsets: [1, 3, 6],
       currentHour: curHour
@@ -300,10 +300,10 @@
     var recs = [];
     var samples = cmp.samples;
     var curHour = (new Date()).getHours();
-    var bmeBad = bmeFaulty();
+    var dhtBad = dhtFaulty();
     var soilNow = live.soilPct;
     var drying = soilHistoricalDryingPerHour(samples);
-    var tempForLogic = bmeBad ? (cmp.tempAvg != null ? cmp.tempAvg : null) : live.tempC;
+    var tempForLogic = dhtBad ? (cmp.tempAvg != null ? cmp.tempAvg : null) : live.tempC;
     var nightRisk = coldNightRisk(samples);
     var lux = luxRecommendation(samples, curHour, live.lux);
 
@@ -357,7 +357,7 @@
     var cmp = buildCompare(t);
     var fc = computeForecasts(cmp, live);
     var recs = buildRecommendations(cmp, live, fc);
-    var bmeBad = bmeFaulty();
+    var dhtBad = dhtFaulty();
     var mmdd = ('0' + t.getDate()).slice(-2) + '/' + ('0' + (t.getMonth() + 1)).slice(-2);
     var yearsTxt = cmp.years.length ? cmp.years.join(', ') : '—';
 
@@ -375,8 +375,8 @@
 
     var fcRows =
       '<tr><td class="px-3 py-2 font-medium">Độ ẩm đất (%)</td>' + fcCell(fc.soil) + '</tr>' +
-      '<tr><td class="px-3 py-2 font-medium">Nhiệt độ (°C)' + (bmeBad ? ' <span class="text-[10px] text-amber-500">nền cùng kỳ</span>' : '') + '</td>' + fcCell(fc.temp) + '</tr>' +
-      '<tr><td class="px-3 py-2 font-medium">Độ ẩm không khí (%)' + (bmeBad ? ' <span class="text-[10px] text-amber-500">nền cùng kỳ</span>' : '') + '</td>' + fcCell(fc.hum) + '</tr>' +
+      '<tr><td class="px-3 py-2 font-medium">Nhiệt độ (°C)' + (dhtBad ? ' <span class="text-[10px] text-amber-500">nền cùng kỳ</span>' : '') + '</td>' + fcCell(fc.temp) + '</tr>' +
+      '<tr><td class="px-3 py-2 font-medium">Độ ẩm không khí (%)' + (dhtBad ? ' <span class="text-[10px] text-amber-500">nền cùng kỳ</span>' : '') + '</td>' + fcCell(fc.hum) + '</tr>' +
       '<tr><td class="px-3 py-2 font-medium">Ánh sáng (lux)</td>' + fcCell(fc.lux) + '</tr>';
 
     var recHtml = recs.map(function (r) {
@@ -404,7 +404,7 @@
         '<p class="text-xs font-bold mb-2">Dự đoán (đường cong theo giờ lịch sử + giá trị thực tế Firebase)</p>' +
         '<div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr class="text-slate-400"><th class="px-3 py-2 text-left">Chỉ số</th><th class="px-3 py-2 text-right">+1 giờ</th><th class="px-3 py-2 text-right">+3 giờ</th><th class="px-3 py-2 text-right">+6 giờ</th></tr></thead>' +
         '<tbody>' + fcRows + '</tbody></table></div>' +
-        (bmeBad ? '<p class="mt-2 text-[11px] text-amber-600 dark:text-amber-400">Dữ liệu nền cùng kỳ Đà Lạt: BME280 chưa trả dữ liệu thật (temp==10.0 &amp; hum==0.0 / faultMask&amp;1). Nhiệt độ/độ ẩm dùng nền lịch sử.</p>' : '') + '</div>' +
+        (dhtBad ? '<p class="mt-2 text-[11px] text-amber-600 dark:text-amber-400">Dữ liệu nền cùng kỳ Đà Lạt: DHT11 chưa trả dữ liệu thật (cần tempC &gt; 0 &amp; humPct &gt; 0 / không faultMask&amp;1). Nhiệt độ/độ ẩm dùng nền lịch sử.</p>' : '') + '</div>' +
 
         '<div class="rounded-xl border border-slate-200 dark:border-slate-800 p-3 mb-3">' +
         '<p class="text-xs font-bold mb-2">Hướng giải quyết &amp; Kịch bản vận hành đề xuất</p><div class="space-y-2">' + recHtml + '</div></div>' +

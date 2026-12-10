@@ -1161,7 +1161,7 @@
         });
         const pts = Object.values(byTs).sort((a, b) => Number(a.ts || a.timestamp || 0) - Number(b.ts || b.timestamp || 0)).slice(-50);
         const labels = pts.map((p) => { const d = new Date(Number(p.ts || p.timestamp || 0) || Date.now()); return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); });
-        // hide temp line if BME280 faulty or whole series zero
+        // hide temp line if DHT11 faulty or whole series zero
         const fm = Number.isFinite(state.faultMask) ? state.faultMask : 0;
         const tempSeries = pts.map((p) => (p.temperature ?? p.tempC ?? p.temp ?? null));
         const tempAllZero = tempSeries.length > 0 && tempSeries.every((v) => v === 0 || v === null);
