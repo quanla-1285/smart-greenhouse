@@ -1125,7 +1125,62 @@
       renderDailyTable();
       renderLogs();
       renderAIPredict();
+      renderLiveHistory();
     }
+
+    /* ---- Live history chart: Firebase realtime (50 pts localStorage + /history) ---- */
+    const LIVE_KEY = 'sg.liveSeries';
+    function readLocalSeries() { try { const v = JSON.parse(localStorage.getItem(LIVE_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (_) { return []; } }
+    function writeLocalSeries(s) { try { localStorage.setItem(LIVE_KEY, JSON.stringify(s.slice(-50))); } catch (_) {} }
+
+    let historySourceMode = 'firebase_realtime';   // 'firebase_realtime' | 'thingspeak'
+    let mergedRemoteHistory = [];
+
+    function mergeRemoteHistory(val) {
+      // /history on Firebase: array or object map; expect points like {ts, temp/temperature, hum/humidity, soil/soilPct, lux, tempC, humPct, moisturePct}
+      let rows = [];
+      if (Array.isArray(val)) rows = val;
+      else if (val && typeof val === 'object') rows = Object.values(val);
+      mergedRemoteHistory = rows.map((r) => ({
+        ts: num(r.ts || r.recorded_at_ms || r.recordedAt || r.timestamp) || Date.parse(r.recorded_at || r.recordedAt || r.day || '') || null,
+        temperature: num(r.temperature ?? r.temp ?? r.tempC ?? r.air?.tempC),
+        humidity: num(r.humidity ?? r.hum ?? r.humPct ?? r.air?.humPct),
+        soilPct: num(r.soilPct ?? r.soil_moisture ?? r.soil?.moisturePct ?? r.moisturePct),
+        lux: num(r.lux ?? r.light_lux ?? r.light?.lux)
+      })).filter((r) => r.ts || r.temperature !== null || r.soilPct !== null || r.lux !== null);
+    }
+
+    function renderLiveHistory() {
+      try {
+        if (historySourceMode !== 'firebase_realtime') return;   // ThingSpeak handled by loadHistory
+        ensureChart(); if (!state.chart) return;
+        const local = readLocalSeries();
+        const remote = mergedRemoteHistory || [];
+        const byTs = {};
+        remote.concat(local).forEach((p) => {
+          const key = String(p.ts || p.timestamp || JSON.stringify(p)).slice(0, 16);
+          byTs[key] = { ...(byTs[key] || {}), ...p };
+        });
+        const pts = Object.values(byTs).sort((a, b) => Number(a.ts || a.timestamp || 0) - Number(b.ts || b.timestamp || 0)).slice(-50);
+        const labels = pts.map((p) => { const d = new Date(Number(p.ts || p.timestamp || 0) || Date.now()); return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); });
+        // hide temp line if BME280 faulty or whole series zero
+        const fm = Number.isFinite(state.faultMask) ? state.faultMask : 0;
+        const tempSeries = pts.map((p) => (p.temperature ?? p.tempC ?? p.temp ?? null));
+        const tempAllZero = tempSeries.length > 0 && tempSeries.every((v) => v === 0 || v === null);
+        const hideTemp = ((fm & 1) !== 0) || tempAllZero;
+        const series = [
+          tempSeries,
+          pts.map((p) => (p.soilPct ?? p.soil_moisture ?? p.soil?.moisturePct ?? p.soil ?? null)),
+          pts.map((p) => (p.lux ?? p.light_lux ?? p.light?.lux ?? p.light ?? null))
+        ];
+        state.chart.data.labels = labels;
+        state.chart.data.datasets.forEach((ds, i) => { ds.data = series[i]; });
+        if (state.chart.data.datasets[0]) state.chart.data.datasets[0].hidden = hideTemp;
+        state.chart.update('none');
+      } catch (e) { console.warn('renderLiveHistory lỗi', e); }
+    }
+    window.renderLiveHistory = renderLiveHistory;
+    window.__sgLiveSeries = readLocalSeries();
 
     /* ---------------- Mô hình AI Dự đoán & Đề xuất Giải pháp (client-side) ---------------- */
     function renderAIPredict() {
