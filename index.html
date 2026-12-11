@@ -50,16 +50,22 @@
     select option { color: #0f172a; background: #ffffff; }
     .dark select option { color: #e2e8f0; background: #0f172a; }
 
-    /* Sensor cards: keep warning/alert states readable in Dark Mode. */
+    /* Sensor + relay cards: keep warning/alert states readable in Dark Mode. */
     .sensor-card.sensor-alert { border-color: #fb7185; }
     .dark .sensor-card { background-color: #1e1b24 !important; color: #f8fafc; }
-    .dark .sensor-card.sensor-alert {
+    .dark .sensor-card.sensor-alert,
+    .dark .relay-card.sensor-alert {
       background-color: #26171d !important;
       border-color: #fb7185 !important;
       box-shadow: 0 0 0 1px rgba(244, 63, 94, .45), 0 1px 2px rgba(0, 0, 0, .35) !important;
     }
-    .dark .sensor-card .sensor-value { color: #f8fafc !important; }
+    .dark .sensor-card .sensor-value,
+    .dark .relay-card .sensor-value,
+    .dark .relay-card h3 { color: #f8fafc !important; }
     .sensor-card .sensor-value { color: #0f172a; }
+    .dark .relay-card { background-color: #1e1b24 !important; color: #f8fafc; }
+    .dark .relay-card .relay-reason,
+    .dark .relay-card p { color: #cbd5e1 !important; }
   </style>
 </head>
 
@@ -181,37 +187,37 @@
             </div>
             <!-- Công tắc chế độ đồng bộ 2 chiều -->
             <div class="flex rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-800">
-              <button id="modeAuto" type="button" class="mode-btn rounded-md px-3 py-1.5 text-xs font-semibold transition">
-                <i data-lucide="bot" class="mr-1 inline h-3.5 w-3.5"></i>Tự động (AI)
+              <button id="modeAuto" type="button" title="AUTO · Tự động (AI)" class="mode-btn rounded-md px-3 py-1.5 text-xs font-semibold transition">
+                <i data-lucide="bot" class="mr-1 inline h-3.5 w-3.5"></i>AUTO
               </button>
-              <button id="modeManual" type="button" class="mode-btn rounded-md px-3 py-1.5 text-xs font-semibold transition">
-                <i data-lucide="hand" class="mr-1 inline h-3.5 w-3.5"></i>Thủ công
+              <button id="modeManual" type="button" title="MANUAL · Thủ công" class="mode-btn rounded-md px-3 py-1.5 text-xs font-semibold transition">
+                <i data-lucide="hand" class="mr-1 inline h-3.5 w-3.5"></i>MANUAL
               </button>
             </div>
           </div>
 
           <div class="grid gap-3 sm:grid-cols-2">
             <!-- Quạt -->
-            <article class="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/50">
+            <article class="relay-card rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/50">
               <div class="flex items-center justify-between">
                 <div class="grid h-9 w-9 place-items-center rounded-lg bg-sky-500/15 text-sky-600 dark:text-sky-300"><i data-lucide="fan" class="h-4 w-4"></i></div>
-                <span id="relay-fan-state" class="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">TẮT</span>
+                <span id="relay-fan-state" class="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">ĐANG TẮT</span>
               </div>
               <h3 class="mt-3 text-sm font-semibold">Quạt thông gió</h3>
-              <p class="text-[11px] text-slate-400">GPIO19 · Relay 1</p>
-              <p id="relay-fan-reason" class="mt-2 min-h-[2.6rem] text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">Đang chờ dữ liệu…</p>
+              <p class="text-[11px] text-slate-400">GPIO19 · Fan</p>
+              <p id="relay-fan-reason" class="relay-reason mt-2 min-h-[2.6rem] text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">Đang chờ dữ liệu…</p>
               <button id="btn-fan" type="button" class="relay-btn mt-2 w-full rounded-lg bg-slate-800 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-700">Bật quạt</button>
             </article>
 
             <!-- Bơm nước -->
-            <article class="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/50">
+            <article class="relay-card rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/50">
               <div class="flex items-center justify-between">
                 <div class="grid h-9 w-9 place-items-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"><i data-lucide="droplet" class="h-4 w-4"></i></div>
-                <span id="relay-pump-state" class="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">TẮT</span>
+                <span id="relay-pump-state" class="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">ĐANG TẮT</span>
               </div>
               <h3 class="mt-3 text-sm font-semibold">Bơm nước</h3>
-              <p class="text-[11px] text-slate-400">GPIO18 · tối đa 15s/nghỉ 30s</p>
-              <p id="relay-pump-reason" class="mt-2 min-h-[2.6rem] text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">Đang chờ dữ liệu…</p>
+              <p class="text-[11px] text-slate-400">GPIO18 · Pump · tối đa 15s/nghỉ 30s</p>
+              <p id="relay-pump-reason" class="relay-reason mt-2 min-h-[2.6rem] text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">Đang chờ dữ liệu…</p>
               <button id="btn-pump" type="button" class="relay-btn mt-2 w-full rounded-lg bg-slate-800 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-700">Bật bơm</button>
             </article>
           </div>
@@ -710,8 +716,9 @@
 
     function renderRelays() {
       const d = state.data;
-      const mode = state.modeOverride || d.mode || 'AUTO';
-      const manual = mode === 'MANUAL';
+      const mode = state.modeOverride ?? d.mode ?? 'AUTO';
+      const normalizedMode = mode === 'MANUAL' ? 'MANUAL' : 'AUTO';
+      const manual = normalizedMode === 'MANUAL';
 
       $('modeAuto').className = 'mode-btn rounded-md px-3 py-1.5 text-xs font-semibold transition ' + (!manual
         ? 'bg-white text-emerald-700 shadow-sm dark:bg-slate-700 dark:text-emerald-300'
@@ -719,20 +726,32 @@
       $('modeManual').className = 'mode-btn rounded-md px-3 py-1.5 text-xs font-semibold transition ' + (manual
         ? 'bg-white text-amber-700 shadow-sm dark:bg-slate-700 dark:text-amber-300'
         : 'text-slate-500 hover:text-slate-700 dark:text-slate-400');
+      $('modeAuto').setAttribute('aria-pressed', String(!manual));
+      $('modeManual').setAttribute('aria-pressed', String(manual));
 
       const labels = { fan: 'Quạt', pump: 'Bơm nước' };
       Object.keys(labels).forEach((key) => {
-        const on = state.relayOverride[key] !== undefined ? state.relayOverride[key] : d[key];
+        const actual = Boolean(d[key]);
+        const requested = state.relayOverride[key];
+        if (requested !== undefined && actual === Boolean(requested)) delete state.relayOverride[key];
+        const on = state.relayOverride[key] !== undefined ? Boolean(state.relayOverride[key]) : actual;
+        const pending = state.relayOverride[key] !== undefined && actual !== Boolean(state.relayOverride[key]);
         const badge = $(`relay-${key}-state`);
         badge.textContent = on ? 'ĐANG BẬT' : 'ĐANG TẮT';
+        badge.title = pending ? 'Đã gửi lệnh, đang chờ phản hồi thật từ ESP32' : (on ? 'ESP32 đang bật' : 'ESP32 đang tắt');
+        badge.setAttribute('aria-live', 'polite');
         badge.className = 'rounded-full px-2 py-0.5 text-[10px] font-bold ' + (on
           ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
           : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300');
-        $(`relay-${key}-reason`).textContent = manual
-          ? 'Thủ công: lệnh từ người dùng được gửi tới ESP32.'
-          : reasonFor(key, on, d);
+        $(`relay-${key}-reason`).textContent = pending
+          ? `${on ? 'Đang bật' : 'Đang tắt'}: đã gửi lệnh, chờ ESP32 xác nhận.`
+          : (manual
+            ? `Thủ công MANUAL: ${on ? 'đang bật' : 'đang tắt'}; lệnh được gửi tới ESP32 và trạng thái đọc lại từ actuators/actual.`
+            : reasonFor(key, on, d));
         const btn = $(`btn-${key}`);
         btn.disabled = !manual;
+        btn.setAttribute('aria-pressed', String(on));
+        btn.setAttribute('aria-label', `${on ? 'Tắt' : 'Bật'} ${labels[key]}`);
         btn.textContent = on ? `Tắt ${labels[key]}` : `Bật ${labels[key]}`;
         btn.className = 'relay-btn mt-2 w-full rounded-lg px-3 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ' + (manual
           ? (on ? 'bg-rose-600 text-white hover:bg-rose-700' : 'bg-emerald-600 text-white hover:bg-emerald-700')
@@ -787,7 +806,7 @@
     /* ============================================================
        8. ACTIONS: MODE / RELAY / AI CONFIG / CALIBRATION
        ============================================================ */
-    function clearOverrideAfter(key, ms = 4000) {
+    function clearOverrideAfter(key, ms = 12000) {
       setTimeout(() => {
         if (key === 'mode') state.modeOverride = null;
         else delete state.relayOverride[key];
@@ -796,28 +815,40 @@
     }
 
     async function setMode(mode) {
-      state.modeOverride = mode;
+      const nextMode = mode === 'MANUAL' ? 'MANUAL' : 'AUTO';
+      state.modeOverride = nextMode;
       renderRelays();
       const ok = await writePaths({
-        [`${ROOT}/config/controlMode`]: mode,
-        [`control/mode`]: mode
+        [`${ROOT}/config/controlMode`]: nextMode,
+        [`control/mode`]: nextMode
       });
-      if (ok) toast(`Đã chuyển sang chế độ ${mode === 'MANUAL' ? 'Thủ công' : 'Tự động (AI)'}`, 'success');
+      if (!ok) {
+        state.modeOverride = null;
+        renderRelays();
+        return;
+      }
+      toast(`Đã chuyển sang ${nextMode === 'MANUAL' ? 'MANUAL · Thủ công' : 'AUTO · Tự động (AI)'}`, 'success');
       clearOverrideAfter('mode');
     }
 
     async function setRelay(key, on) {
-      state.relayOverride[key] = on;
+      if (key !== 'fan' && key !== 'pump') return;
+      const command = Boolean(on);
+      state.relayOverride[key] = command;
       renderRelays();
-      const aliases = [key];
-      const paths = {};
-      aliases.forEach((alias) => {
-        paths[`${ROOT}/actuators/desired/${alias}`] = on;
-        paths[`control/relays/${alias}`] = on;
-        paths[`relays/${alias}`] = on;
-      });
+
+      const paths = {
+        [`${ROOT}/actuators/desired/${key}`]: command,  // ESP32 pull_firebase() applies this in MANUAL
+        [`control/relays/${key}`]: command,              // compatibility alias
+        [`relays/${key}`]: command                       // compatibility alias
+      };
       const ok = await writePaths(paths);
-      if (ok) toast(`Đã gửi lệnh ${on ? 'BẬT' : 'TẮT'} xuống ESP32`, 'success');
+      if (!ok) {
+        delete state.relayOverride[key];
+        renderRelays();
+        return;
+      }
+      toast(`Đã gửi lệnh ${command ? 'BẬT' : 'TẮT'} ${key === 'fan' ? 'Quạt' : 'Bơm'}`, 'success');
       clearOverrideAfter(key);
     }
 

@@ -292,10 +292,18 @@
       recs.push({ kind: 'pump', title: 'Tưới tiêu', level: 'ok', text: 'Đất ' + round(soilNow, 1) + '% ổn (' + SOIL_TARGET_LO + '–' + SOIL_TARGET_HI + '%). Không bật bơm.', pumpSec: 0, action: { pump: false } });
     }
 
+    // --- Quạt / thông gió (dựa trên độ ẩm đất đang có + ngưỡng tưới) ---
+    if (soilNow === null) {
+      recs.push({ kind: 'fan', title: 'Thông gió', level: 'info', text: 'Chưa có độ ẩm đất thật; không tự đề xuất bật quạt.', action: null });
+    } else if (soilNow > SOIL_TARGET_HI) {
+      recs.push({ kind: 'fan', title: 'Thông gió', level: 'info', text: 'Đất đủ ẩm; có thể bật quạt hỗ trợ thông gió.', action: { fan: true } });
+    } else {
+      recs.push({ kind: 'fan', title: 'Thông gió', level: 'ok', text: 'Độ ẩm đất chưa vượt ngưỡng; không cần bật thêm quạt.', action: { fan: false } });
+    }
+
     // Chỉ có relay Bơm + Quạt; ánh sáng BH1750 được hiển thị nhưng không điều khiển đèn.
 
-    // đặc thù khí hậu cùng kỳ
-    if (cmp.rainAvg !== null && cmp.rainAvg < 1.5) recs.push({ kind: 'climate', title: 'Khí hậu cùng kỳ', level: 'info', text: 'Đầu tháng 12 Đà Lạt ít mưa (mưa TB cùng kỳ ~' + cmp.rainAvg + ' mm). Chú ý khô hạn.', action: null });
+    // Không dùng nhiệt độ/độ ẩm không khí, mưa cảm biến, CO2 hoặc cảm biến khác không có trên ESP32.
 
     return recs;
   }
@@ -354,7 +362,7 @@
         '<div class="rounded-xl border border-slate-200 dark:border-slate-800 p-3 mb-3">' +
         '<p class="text-xs font-bold mb-2">Hướng giải quyết &amp; Kịch bản vận hành đề xuất</p><div class="space-y-2">' + recHtml + '</div></div>' +
 
-        '<button id="sgAiApply" type="button" class="w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-700">Áp dụng giải pháp AI ngay</button>' +
+        '<button id="sgAiApply" type="button" class="w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-700">Áp dụng đề xuất AI</button>' +
         '<p id="sgAiApplyMsg" class="mt-2 text-center text-[11px] text-slate-400"></p>';
 
     var btn = $('sgAiApply');
@@ -366,12 +374,13 @@
   // ---------- Áp dụng giải pháp AI ngay -> Firebase ----------
   async function applyAI(recs) {
     var msg = $('sgAiApplyMsg'); if (msg) msg.textContent = 'Đang đẩy lên Firebase…';
-    var desired = {}; var pumpRec = null;
+    var desired = {}; var pumpRec = null; var fanRec = null;
     (recs || []).forEach(function (r) {
       if (!r.action) return;
       if (r.action.pump === true) { desired.pump = true; pumpRec = r; }
       if (r.action.pump === false) desired.pump = false;
-      if (r.action.fan === true) desired.fan = true; if (r.action.fan === false) desired.fan = false;
+      if (r.action.fan === true) { desired.fan = true; fanRec = r; }
+      if (r.action.fan === false) desired.fan = false;
     });
     // firmware `pull_firebase` chỉ áp dụng relay khi MANUAL; chuyển sang MANUAL + desired
     var base = FIREBASE_BASE + DEVICE_ROOT;
@@ -381,7 +390,8 @@
     writes[base + '/controlMode'] = 'MANUAL';
     Object.keys(desired).forEach(function (k) { writes[base + '/actuators/desired/' + k] = desired[k]; });
     // ghi nhận vào Chế độ / AI
-    writes[base + '/status/aiReason/pump'] = 'AI cùng kỳ: ' + (pumpRec ? pumpRec.text : 'đề xuất vận hành');
+    writes[base + '/status/aiReason/pump'] = 'AI đề xuất Bơm: ' + (pumpRec ? pumpRec.text : 'đề xuất vận hành');
+    writes[base + '/status/aiReason/fan'] = 'AI đề xuất Quạt: ' + (fanRec ? fanRec.text : 'đề xuất vận hành');
     writes[base + '/status/aiRule'] = 'AI_ANALOG_FORECAST';
     writes[base + '/ai/lastSuggestion'] = { at: Date.now(), desired: desired, recs: (recs || []).map(function (r) { return r.title + ': ' + r.text; }) };
 
