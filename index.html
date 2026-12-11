@@ -326,6 +326,12 @@
 
         <!-- Demo / Simulated Soil Moisture -->
         <article id="simulationPanel" class="relay-card rounded-2xl border border-amber-300 bg-amber-50 p-5 shadow-sm dark:border-amber-900 dark:bg-slate-900">
+          <div class="mb-4 flex justify-end">
+            <label for="demoRandomSoil" class="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800">
+              <input id="demoRandomSoil" type="checkbox" checked class="h-4 w-4 rounded border-slate-300 text-emerald-600" />
+              <span>Tự động nhảy số ngẫu nhiên (Demo)</span>
+            </label>
+          </div>
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="flex items-center gap-2 text-sm font-bold"><i data-lucide="sparkles" class="h-4 w-4 text-amber-500"></i>Chế độ giả lập độ ẩm đất</h2>
@@ -537,6 +543,7 @@
        ============================================================ */
     let simEnabled = false;
     let simMoisture = 50;
+    let demoRandomSoil = true;   // auto random moisture demo; default ON
     let simManual = false;       // user dragged slider in this enable session
     let simDragging = false;
     let simTimer = null;
@@ -555,9 +562,11 @@
       const slider = $('simSoilMoisture');
       const output = $('simSoilMoistureValue');
       const status = $('simulationStatus');
+      const demoToggle = $('demoRandomSoil');
       if (!toggle || !slider || !output) return;
       const value = clampPct(simMoisture);
       toggle.checked = simEnabled;
+      if (demoToggle) demoToggle.checked = demoRandomSoil;
       slider.disabled = !simEnabled;
       slider.value = String(value);
       slider.setAttribute('aria-valuenow', String(Math.round(value)));
@@ -674,6 +683,7 @@
       if (!simDragging) {
         const previouslyEnabled = simEnabled;
         simEnabled = toBool(simulation.soilEnabled);
+        demoRandomSoil = simulation.demoRandomSoil == null ? demoRandomSoil : toBool(simulation.demoRandomSoil);
         const remoteMoisture = num(simulation.soilMoisture);
         simMoisture = remoteMoisture === null ? (simEnabled && !previouslyEnabled ? SIM_DEFAULT : simMoisture) : clampPct(remoteMoisture);
       }
@@ -1005,7 +1015,21 @@
 
     const simToggle = $('simSoilEnabled');
     const simSlider = $('simSoilMoisture');
+    const demoRandomToggle = $('demoRandomSoil');
     if (simToggle) simToggle.addEventListener('change', (event) => setSimulationEnabled(event.target.checked));
+    if (demoRandomToggle) {
+      demoRandomToggle.addEventListener('change', async (event) => {
+        const on = Boolean(event.target.checked);
+        demoRandomSoil = on;
+        renderSimulation();
+        const ok = await writePaths({ [`${ROOT}/simulation/demoRandomSoil`]: on });
+        if (!ok) {
+          demoRandomSoil = !on;
+          renderSimulation();
+          toast('Không ghi được trạng thái tự động nhảy số ngẫu nhiên.', 'error');
+        }
+      });
+    }
     if (simSlider) {
       simSlider.addEventListener('pointerdown', () => { simDragging = true; });
       simSlider.addEventListener('input', (event) => {
