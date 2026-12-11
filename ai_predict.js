@@ -2,10 +2,9 @@
  * ai_predict.js — Mô hình AI Dự đoán & Đề xuất Giải pháp (100% client-side)
  * Historical Analog Forecasting cho Smart Greenhouse Đà Lạt.
  *   - So khớp cùng ngày/tháng ±3 ngày qua mọi năm trong data/dalat_dataset.json.
- *   - Bảng đối chiếu lịch sử cùng ngày + dự báo +1h/+3h/+6h (độ ẩm đất, nhiệt độ,
- *     độ ẩm không khí, ánh sáng lux) kết hợp giá trị live Firebase GH-NODE-01.
- *   - Xử lý DHT11 lỗi/chưa trả dữ liệu (cần tempC>0 & humPct>0 / không faultMask&1): dùng dữ liệu nền cùng kỳ Đà Lạt.
- *   - Đề xuất vận hành (tưới bơm giây, sương đêm, ánh sáng quang hợp) + nút
+ *   - Bảng đối chiếu lịch sử cùng ngày + dự báo +1h/+3h/+6h (độ ẩm đất, ánh sáng lux)
+ *     kết hợp giá trị live Firebase GH-NODE-01.
+ *   - Đề xuất vận hành (tưới bơm + quạt) + nút
  *     "Áp dụng giải pháp AI ngay" đẩy actuators.desired + chế độ/AI lên Firebase.
  * Không cần server Python/MySQL. Tương thích GitHub Pages + Dark Mode hiện có.
  * =========================================================================== */
@@ -15,7 +14,6 @@
   var FIREBASE_BASE = 'https://smart-greenhouse-8c1c8-default-rtdb.asia-southeast1.firebasedatabase.app';
   var DEVICE_ROOT = '/greenhouse/devices/GH-NODE-01';
   var SOIL_TARGET_LO = 55, SOIL_TARGET_HI = 65;     // % mục tiêu tưới
-  var COLD_NIGHT_C = 14;                            // ngưỡng sương đêm °C
   var ANALOG_DAYS = 3;                              // ±3 ngày
 
   function $(id) { return document.getElementById(id); }
@@ -34,31 +32,15 @@
     if (Array.isArray(summary.hourly)) return summary.hourly;
     return [];
   }
-  function faultMask() {
-    var st = S(); var live = st.liveTelemetry || st.telemetry || {};
-    var fm = num(st.faultMask);
-    if (fm === null) fm = num((live.quality || {}).faultMask);
-    return fm || 0;
-  }
   function currentLive() {
     var st = S(); var t = st.liveTelemetry || st.telemetry || st.live || {};
-    var soil = t.soil || {}; var air = t.air || {}; var light = t.light || {};
+    var soil = t.soil || {}; var light = t.light || {};
     return {
       soilPct: num(soil.moisturePct != null ? soil.moisturePct : st.soil),
       soilRaw: num(soil.rawAdc != null ? soil.rawAdc : st.soilRaw),
-      tempC: num(air.tempC != null ? air.tempC : st.temp),
-      humPct: num(air.humPct != null ? air.humPct : st.hum),
-      pressureHpa: num(air.pressureHpa != null ? air.pressureHpa : st.pressure),
       lux: num(light.lux != null ? light.lux : st.lux),
       ts: num(t.ts || st.lastSeen)
     };
-  }
-
-  // DHT11 hợp lệ khi tempC > 0 && humPct > 0 && !(faultMask&1); không thì dùng nền cùng kỳ
-  function dhtFaulty() {
-    var c = currentLive();
-    if ((faultMask() & 1) !== 0) return true;
-    return !(c.tempC !== null && c.tempC > 0 && c.humPct !== null && c.humPct > 0);
   }
 
   // ---------- chọn ngày đích (mặc định hôm nay / filterToday 05/12) ----------
@@ -267,17 +249,11 @@
 
     // độ ẩm đất %: dùng curve lịch sử *100 nếu m3/m3
     var soilCurve = baseSoilCurve.map(function (c) { return { hour: c.hour, value: c.value !== null ? round(c.value * soilScale, 1) : null }; });
-    var tempCurve = curveFor(samples, ['temperature_c', 'avg_temp_c']);
-    var humCurve = curveFor(samples, ['humidity_pct', 'avg_humidity_pct']);
     var luxCurve = curveFor(samples, ['light_lux_est', 'solar_radiation_wm2', 'avg_solar_radiation_wm2']);
 
     var soilNow = live.soilPct;
     if (soilNow === null && live.soilRaw != null) soilNow = null; // raw không quy đổi; dùng lịch sử
-    // DHT11 lỗi -> nhiệt/ẩm dùng nền lịch sử
-    var tempNow = live.tempC, humNow = live.humPct, dhtBad = dhtFaulty();
     var soilTrend = trendPerHour(soilCurve, curHour, soilNow);
-    var tempTrend = trendPerHour(tempCurve, curHour, dhtBad ? null : tempNow);
-    var humTrend = trendPerHour(humCurve, curHour, dhtBad ? null : humNow);
     var luxTrend = trendPerHour(luxCurve, curHour, live.lux);
 
     function pack(curve, cur, trend, useHistOnly) {
@@ -287,8 +263,6 @@
     }
     return {
       soil: pack(soilCurve, soilNow, soilTrend, soilNow === null),
-      temp: pack(tempCurve, tempNow, tempTrend, dhtBad),
-      hum: pack(humCurve, humNow, humTrend, dhtBad),
       lux: pack(luxCurve, live.lux, luxTrend, false),
       offsets: [1, 3, 6],
       currentHour: curHour
@@ -301,7 +275,6 @@
     var samples = cmp.samples;
     var soilNow = live.soilPct;
     var drying = soilHistoricalDryingPerHour(samples);
-    var nightRisk = coldNightRisk(samples);
 
     // --- Tưới tiêu ---
     var pumpSec = pumpSeconds(soilNow, drying);
@@ -317,17 +290,6 @@
       recs.push({ kind: 'pump', title: 'Tưới tiêu', level: 'info', text: 'Đất ' + round(soilNow, 1) + '% trong khoảng ' + SOIL_TARGET_LO + '–' + SOIL_TARGET_HI + '%. Không cần tưới.', pumpSec: 0, action: { pump: false } });
     } else {
       recs.push({ kind: 'pump', title: 'Tưới tiêu', level: 'ok', text: 'Đất ' + round(soilNow, 1) + '% ổn (' + SOIL_TARGET_LO + '–' + SOIL_TARGET_HI + '%). Không bật bơm.', pumpSec: 0, action: { pump: false } });
-    }
-
-    // --- Nhiệt độ & Sương đêm ---
-    if (nightRisk.risk) {
-      recs.push({
-        kind: 'fan', title: 'Nhiệt độ & Sương đêm', level: 'warn',
-        text: 'Cùng kỳ Đà Lạt ngày này đêm xuống ~' + nightRisk.minNight + '°C (<' + COLD_NIGHT_C + '°C). Sau 18h đóng kín màn che/giảm quạt thông gió tránh sốc nhiệt + sương.',
-        action: { fan: false }
-      });
-    } else {
-      recs.push({ kind: 'fan', title: 'Nhiệt độ & Sương đêm', level: 'ok', text: 'Đêm cùng kỳ không dưới ' + COLD_NIGHT_C + '°C; vận hành quạt bình thường.', action: null });
     }
 
     // Chỉ có relay Bơm + Quạt; ánh sáng BH1750 được hiển thị nhưng không điều khiển đèn.
@@ -348,26 +310,19 @@
     var cmp = buildCompare(t);
     var fc = computeForecasts(cmp, live);
     var recs = buildRecommendations(cmp, live, fc);
-    var dhtBad = dhtFaulty();
     var mmdd = ('0' + t.getDate()).slice(-2) + '/' + ('0' + (t.getMonth() + 1)).slice(-2);
     var yearsTxt = cmp.years.length ? cmp.years.join(', ') : '—';
 
     var compareRows = cmp.perYear.length ? cmp.perYear.map(function (r) {
       return '<tr><td class="px-3 py-2 font-medium">' + r.year + '</td>' +
-        '<td class="px-3 py-2 text-right tabular-nums">' + fmtV(r.tempAvg, '°C') + '</td>' +
-        '<td class="px-3 py-2 text-right tabular-nums">' + fmtV(r.tempMin, '') + '</td>' +
-        '<td class="px-3 py-2 text-right tabular-nums">' + fmtV(r.tempMax, '') + '</td>' +
-        '<td class="px-3 py-2 text-right tabular-nums">' + fmtV(r.humAvg, '%') + '</td>' +
         '<td class="px-3 py-2 text-right tabular-nums">' + fmtV(r.rainAvg, ' mm') + '</td>' +
         '<td class="px-3 py-2 text-right tabular-nums text-slate-400">' + r.count + '</td></tr>';
-    }).join('') : '<tr><td colspan="7" class="px-3 py-4 text-center text-slate-400">Không có mẫu cùng kỳ.</td></tr>';
+    }).join('') : '<tr><td colspan="3" class="px-3 py-4 text-center text-slate-400">Không có mẫu cùng kỳ.</td></tr>';
 
     function fcCell(arr) { return arr.map(function (v) { return '<td class="px-3 py-2 text-right tabular-nums">' + fmtV(v) + '</td>'; }).join(''); }
 
     var fcRows =
       '<tr><td class="px-3 py-2 font-medium">Độ ẩm đất (%)</td>' + fcCell(fc.soil) + '</tr>' +
-      '<tr><td class="px-3 py-2 font-medium">Nhiệt độ (°C)' + (dhtBad ? ' <span class="text-[10px] text-amber-500">nền cùng kỳ</span>' : '') + '</td>' + fcCell(fc.temp) + '</tr>' +
-      '<tr><td class="px-3 py-2 font-medium">Độ ẩm không khí (%)' + (dhtBad ? ' <span class="text-[10px] text-amber-500">nền cùng kỳ</span>' : '') + '</td>' + fcCell(fc.hum) + '</tr>' +
       '<tr><td class="px-3 py-2 font-medium">Ánh sáng (lux)</td>' + fcCell(fc.lux) + '</tr>';
 
     var recHtml = recs.map(function (r) {
@@ -387,15 +342,14 @@
         '<p class="text-xs font-bold mb-2">Đối chiếu lịch sử cùng ngày (' + mmdd + ') các năm trước</p>' +
         '<p class="text-[11px] text-slate-400 mb-2">Năm trong dataset: ' + esc(yearsTxt) + ' · ±' + ANALOG_DAYS + ' ngày · <b>' + cmp.totalSamples + '</b> mẫu cùng kỳ đã phân tích</p>' +
         '<div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr class="text-slate-400">' +
-        '<th class="px-3 py-2 text-left">Năm</th><th class="px-3 py-2 text-right">Nhiệt TB</th><th class="px-3 py-2 text-right">Min</th><th class="px-3 py-2 text-right">Max</th><th class="px-3 py-2 text-right">Ẩm TB</th><th class="px-3 py-2 text-right">Mưa TB</th><th class="px-3 py-2 text-right">Mẫu</th></tr></thead>' +
+        '<th class="px-3 py-2 text-left">Năm</th><th class="px-3 py-2 text-right">Mưa TB</th><th class="px-3 py-2 text-right">Mẫu</th></tr></thead>' +
         '<tbody>' + compareRows + '</tbody></table></div>' +
-        '<p class="mt-2 text-[11px] text-slate-400">Tổng hợp cùng kỳ: Nhiệt TB ' + fmtV(cmp.tempAvg, '°C') + ' (' + fmtV(cmp.tempMin, '') + '→' + fmtV(cmp.tempMax, '') + '), Ẩm TB ' + fmtV(cmp.humAvg, '%') + ', Mưa TB ' + fmtV(cmp.rainAvg, ' mm') + '.</p></div>' +
+        '<p class="mt-2 text-[11px] text-slate-400">Tổng hợp cùng kỳ: Mưa TB ' + fmtV(cmp.rainAvg, ' mm') + '.</p></div>' +
 
         '<div class="rounded-xl border border-slate-200 dark:border-slate-800 p-3 mb-3">' +
         '<p class="text-xs font-bold mb-2">Dự đoán (đường cong theo giờ lịch sử + giá trị thực tế Firebase)</p>' +
         '<div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr class="text-slate-400"><th class="px-3 py-2 text-left">Chỉ số</th><th class="px-3 py-2 text-right">+1 giờ</th><th class="px-3 py-2 text-right">+3 giờ</th><th class="px-3 py-2 text-right">+6 giờ</th></tr></thead>' +
-        '<tbody>' + fcRows + '</tbody></table></div>' +
-        (dhtBad ? '<p class="mt-2 text-[11px] text-amber-600 dark:text-amber-400">Dữ liệu nền cùng kỳ Đà Lạt: DHT11 chưa trả dữ liệu thật (cần tempC &gt; 0 &amp; humPct &gt; 0 / không faultMask&amp;1). Nhiệt độ/độ ẩm dùng nền lịch sử.</p>' : '') + '</div>' +
+        '<tbody>' + fcRows + '</tbody></table></div></div>' +
 
         '<div class="rounded-xl border border-slate-200 dark:border-slate-800 p-3 mb-3">' +
         '<p class="text-xs font-bold mb-2">Hướng giải quyết &amp; Kịch bản vận hành đề xuất</p><div class="space-y-2">' + recHtml + '</div></div>' +

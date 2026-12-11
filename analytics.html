@@ -82,7 +82,7 @@
   <main class="mx-auto max-w-[1600px] space-y-6 px-4 py-5 sm:px-6">
 
     <!-- ========================= SUMMARY CARDS ========================= -->
-    <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <section class="grid gap-4 sm:grid-cols-2">
       <article class="fade-in rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div class="flex items-start justify-between">
           <div>
@@ -91,26 +91,6 @@
             <p id="sumRange" class="mt-1 text-xs text-slate-500 dark:text-slate-400">2023-12-03 → 2026-12-03</p>
           </div>
           <div class="rounded-xl bg-emerald-100 p-2.5 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400"><i data-lucide="cloud-sun" class="h-5 w-5"></i></div>
-        </div>
-      </article>
-      <article class="fade-in rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900" style="animation-delay:.03s">
-        <div class="flex items-start justify-between">
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Nhiệt độ TB / Min / Max</p>
-            <p id="sumTemp" class="mt-2 text-2xl font-extrabold tabular-nums text-amber-600 dark:text-amber-400">—</p>
-            <p id="sumTempDetail" class="mt-1 text-xs text-slate-500 dark:text-slate-400">°C</p>
-          </div>
-          <div class="rounded-xl bg-amber-100 p-2.5 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400"><i data-lucide="thermometer" class="h-5 w-5"></i></div>
-        </div>
-      </article>
-      <article class="fade-in rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900" style="animation-delay:.06s">
-        <div class="flex items-start justify-between">
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Tổng mưa / Độ ẩm TB</p>
-            <p id="sumRain" class="mt-2 text-2xl font-extrabold tabular-nums text-sky-600 dark:text-sky-400">—</p>
-            <p id="sumHum" class="mt-1 text-xs text-slate-500 dark:text-slate-400">mm · %</p>
-          </div>
-          <div class="rounded-xl bg-sky-100 p-2.5 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400"><i data-lucide="cloud-rain" class="h-5 w-5"></i></div>
         </div>
       </article>
       <article class="fade-in rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900" style="animation-delay:.09s">
@@ -137,15 +117,7 @@
         </button>
       </div>
       <div class="space-y-4 p-5">
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Nhiệt độ không khí</p>
-            <p id="liveTemp" class="mt-1 text-2xl font-extrabold tabular-nums text-amber-600 dark:text-amber-400">—</p>
-          </div>
-          <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Độ ẩm không khí</p>
-            <p id="liveHum" class="mt-1 text-2xl font-extrabold tabular-nums text-sky-600 dark:text-sky-400">—</p>
-          </div>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
             <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Độ ẩm đất</p>
             <p id="liveSoil" class="mt-1 text-2xl font-extrabold tabular-nums text-lime-600 dark:text-lime-400">—</p>
@@ -237,13 +209,6 @@
 
     <!-- ========================= CHARTS ========================= -->
     <section class="grid gap-4 xl:grid-cols-3">
-      <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 xl:col-span-2">
-        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 class="flex items-center gap-2 text-sm font-bold"><i data-lucide="line-chart" class="h-4 w-4 text-emerald-500"></i>Nhiệt độ &amp; Độ ẩm theo tháng</h2>
-          <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">Đà Lạt · 3 năm</span>
-        </div>
-        <div class="h-[320px]"><canvas id="chartMonthly"></canvas></div>
-      </article>
       <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 class="flex items-center gap-2 text-sm font-bold"><i data-lucide="cloud-rain" class="h-4 w-4 text-sky-500"></i>Lượng mưa theo tháng</h2>
@@ -259,7 +224,7 @@
       </article>
       <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 class="flex items-center gap-2 text-sm font-bold"><i data-lucide="leaf" class="h-4 w-4 text-emerald-500"></i>Mùa mưa vs mùa khô</h2>
+          <h2 class="flex items-center gap-2 text-sm font-bold"><i data-lucide="leaf" class="h-4 w-4 text-emerald-500"></i>Mùa mưa vs mùa khô · Tổng mưa</h2>
         </div>
         <div class="h-[300px]"><canvas id="chartSeason"></canvas></div>
       </article>
@@ -290,10 +255,6 @@
             <tr>
               <th class="px-4 py-2.5 font-semibold">Ngày</th>
               <th class="px-4 py-2.5 font-semibold">Mùa</th>
-              <th class="px-4 py-2.5 text-right font-semibold">Nhiệt độ TB</th>
-              <th class="px-4 py-2.5 text-right font-semibold">Min</th>
-              <th class="px-4 py-2.5 text-right font-semibold">Max</th>
-              <th class="px-4 py-2.5 text-right font-semibold">Độ ẩm</th>
               <th class="px-4 py-2.5 text-right font-semibold">Mưa (mm)</th>
               <th class="px-4 py-2.5 text-right font-semibold">Bức xạ</th>
               <th class="px-4 py-2.5 text-right font-semibold">Đất (m³/m³)</th>
@@ -321,8 +282,6 @@
             <tr>
               <th class="px-3 py-2.5 font-semibold">ID</th>
               <th class="px-3 py-2.5 font-semibold">Thiết bị</th>
-              <th class="px-3 py-2.5 text-right font-semibold">Nhiệt độ</th>
-              <th class="px-3 py-2.5 text-right font-semibold">Độ ẩm</th>
               <th class="px-3 py-2.5 text-right font-semibold">Đất</th>
               <th class="px-3 py-2.5 text-right font-semibold">Lux</th>
               <th class="px-3 py-2.5 text-center font-semibold">Quạt/Bơm</th>
@@ -359,12 +318,6 @@
         <label class="flex flex-col gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">Thời điểm
           <input id="formRecordedAt" type="datetime-local" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200" />
         </label>
-        <label class="flex flex-col gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">Nhiệt độ (°C)
-          <input id="formTemp" type="number" step="0.1" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200" />
-        </label>
-        <label class="flex flex-col gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">Độ ẩm (%)
-          <input id="formHum" type="number" step="0.1" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200" />
-        </label>
         <label class="flex flex-col gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">Độ ẩm đất (%)
           <input id="formSoil" type="number" step="0.1" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200" />
         </label>
@@ -374,7 +327,6 @@
         <div class="flex items-end gap-4 sm:col-span-2">
           <label class="flex items-center gap-2 text-xs font-medium"><input id="formFan" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-emerald-600" />Quạt</label>
           <label class="flex items-center gap-2 text-xs font-medium"><input id="formPump" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-emerald-600" />Bơm</label>
-          <label class="flex items-center gap-2 text-xs font-medium"><input id="formLight" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-emerald-600" />Đèn</label>
         </div>
         <div class="mt-2 flex justify-end gap-2 sm:col-span-2">
           <button id="modalCancel" type="button" class="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">Hủy</button>
@@ -528,17 +480,9 @@
     function applySummaryToCards() {
       const s = state.summary || {};
       const dataset = s.dataset || {};
-      const overview = s.overview || {};
-      const temp = overview.temperature_c || {};
-      const hum = overview.humidity_pct || {};
-      const rain = overview.precipitation_mm || {};
 
       $('sumRows').textContent = intFmt(dataset.row_count || 0);
       $('sumRange').textContent = `${dataset.actual_first_record ? dataset.actual_first_record.slice(0, 10) : '2023-12-03'} → ${dataset.actual_last_record ? dataset.actual_last_record.slice(0, 10) : '2026-12-03'}`;
-      $('sumTemp').textContent = fmt(temp.avg ?? overview.temperature_avg_c, 1, '°C');
-      $('sumTempDetail').textContent = `${fmt(temp.min ?? overview.temperature_min_c, 1, '°C')} → ${fmt(temp.max ?? overview.temperature_max_c, 1, '°C')}`;
-      $('sumRain').textContent = fmt(rain.total, 0, ' mm');
-      $('sumHum').textContent = `Độ ẩm TB ${fmt(hum.avg ?? overview.humidity_avg_pct, 1, '%')}`;
       $('sumLogs').textContent = intFmt(state.logs.length || 0);
     }
 
@@ -619,36 +563,6 @@
       };
     }
 
-    function renderMonthlyChart() {
-      const rows = filteredMonthly();
-      const labels = rows.map((r) => r.month_key);
-      const ctx = $('chartMonthly');
-      if (state.charts.monthly) state.charts.monthly.destroy();
-      state.charts.monthly = new Chart(ctx, {
-        type: 'line',
-        data: {
-          labels,
-          datasets: [
-            {
-              label: 'Nhiệt độ TB (°C)', data: rows.map((r) => num(r.avg_temp_c)),
-              borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,.14)', fill: true, tension: .35, pointRadius: 2, borderWidth: 2
-            },
-            {
-              label: 'Độ ẩm TB (%)', data: rows.map((r) => num(r.avg_humidity_pct)),
-              borderColor: '#0ea5e9', backgroundColor: 'transparent', tension: .35, pointRadius: 2, borderWidth: 2, yAxisID: 'y1'
-            }
-          ]
-        },
-        options: baseOptions({
-          scales: {
-            x: { ticks: { color: tickColor(), maxRotation: 45, font: { size: 9 } }, grid: { color: gridColor() } },
-            y: { position: 'left', ticks: { color: tickColor(), font: { size: 9 } }, grid: { color: gridColor() }, title: { display: true, text: '°C', color: tickColor(), font: { size: 9 } } },
-            y1: { position: 'right', ticks: { color: tickColor(), font: { size: 9 } }, grid: { drawOnChartArea: false }, title: { display: true, text: '%', color: tickColor(), font: { size: 9 } } }
-          }
-        })
-      });
-    }
-
     function renderRainChart() {
       const rows = filteredMonthly();
       const ctx = $('chartRain');
@@ -705,16 +619,10 @@
 
     function renderSeasonChart() {
       const filtered = filteredDaily();
-      const aggregate = (group, season) => {
-        const temps = group.map((r) => num(r.avg_temp_c)).filter((v) => v !== null);
-        const hums = group.map((r) => num(r.avg_humidity_pct)).filter((v) => v !== null);
-        return {
-          season,
-          avg_temp_c: temps.length ? temps.reduce((s, v) => s + v, 0) / temps.length : null,
-          avg_humidity_pct: hums.length ? hums.reduce((s, v) => s + v, 0) / hums.length : null,
-          total_precipitation_mm: group.reduce((s, r) => s + (num(r.total_precipitation_mm) || 0), 0)
-        };
-      };
+      const aggregate = (group, season) => ({
+        season,
+        total_precipitation_mm: group.reduce((s, r) => s + (num(r.total_precipitation_mm) || 0), 0)
+      });
       let overall = [];
       if (filtered.length) {
         overall = [aggregate(filtered.filter((r) => r.season === 'rainy'), 'rainy'),
@@ -732,15 +640,13 @@
         data: {
           labels,
           datasets: [
-            { label: 'Nhiệt độ TB (°C)', data: overall.map((r) => num(r.avg_temp_c)), backgroundColor: 'rgba(245,158,11,.75)', borderRadius: 5, yAxisID: 'y' },
-            { label: 'Tổng mưa (mm)', data: overall.map((r) => num(r.total_precipitation_mm)), backgroundColor: 'rgba(14,165,233,.7)', borderRadius: 5, yAxisID: 'y1' }
+            { label: 'Tổng mưa (mm)', data: overall.map((r) => num(r.total_precipitation_mm)), backgroundColor: 'rgba(14,165,233,.7)', borderRadius: 5 }
           ]
         },
         options: baseOptions({
           scales: {
             x: { ticks: { color: tickColor(), font: { size: 10 } }, grid: { color: gridColor() } },
-            y: { position: 'left', ticks: { color: tickColor(), font: { size: 9 } }, grid: { color: gridColor() }, title: { display: true, text: '°C', color: tickColor(), font: { size: 9 } } },
-            y1: { position: 'right', ticks: { color: tickColor(), font: { size: 9 } }, grid: { drawOnChartArea: false }, title: { display: true, text: 'mm', color: tickColor(), font: { size: 9 } } }
+            y: { ticks: { color: tickColor(), font: { size: 9 } }, grid: { color: gridColor() }, title: { display: true, text: 'mm', color: tickColor(), font: { size: 9 } } }
           }
         })
       });
@@ -753,7 +659,7 @@
       const view = rows.slice(-MAX).reverse();
       const tbody = $('climateTableBody');
       if (!view.length) {
-        tbody.innerHTML = '<tr><td colspan="9" class="px-4 py-8 text-center text-slate-400">Không có dữ liệu phù hợp bộ lọc.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">Không có dữ liệu phù hợp bộ lọc.</td></tr>';
       } else {
         tbody.innerHTML = view.map((r) => {
           const season = r.season === 'rainy'
@@ -762,10 +668,6 @@
           return `<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/60">
             <td class="whitespace-nowrap px-4 py-2 font-medium">${esc(String(r.day || r.date || '').slice(0, 10))}</td>
             <td class="px-4 py-2">${season}</td>
-            <td class="px-4 py-2 text-right tabular-nums">${fmt(r.avg_temp_c, 1)}</td>
-            <td class="px-4 py-2 text-right tabular-nums text-sky-600 dark:text-sky-400">${fmt(r.min_temp_c, 1)}</td>
-            <td class="px-4 py-2 text-right tabular-nums text-rose-600 dark:text-rose-400">${fmt(r.max_temp_c, 1)}</td>
-            <td class="px-4 py-2 text-right tabular-nums">${fmt(r.avg_humidity_pct, 1)}</td>
             <td class="px-4 py-2 text-right tabular-nums">${fmt(r.total_precipitation_mm, 1)}</td>
             <td class="px-4 py-2 text-right tabular-nums">${fmt(r.avg_solar_radiation_wm2, 0)}</td>
             <td class="px-4 py-2 text-right tabular-nums">${fmt(r.avg_soil_moisture_m3m3, 3)}</td>
@@ -780,7 +682,7 @@
       const rows = filteredLogs();
       const tbody = $('logsTableBody');
       if (!rows.length) {
-        tbody.innerHTML = '<tr><td colspan="10" class="px-4 py-8 text-center text-slate-400">Chưa có sensor_logs. Hãy chạy sync_firebase_to_mysql.py hoặc thêm dòng giả lập.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">Chưa có sensor_logs. Hãy chạy sync_firebase_to_mysql.py hoặc thêm dòng giả lập.</td></tr>';
       } else {
         tbody.innerHTML = rows.map((r) => {
           const badge = {
@@ -788,12 +690,10 @@
             dalat_historical: 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
             manual_edit: 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300'
           }[r.source_type] || 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300';
-          const states = `${r.fan_state ? '💨' : '·'} ${r.pump_state ? '💧' : '·'} ${r.light_state ? '💡' : '·'}`;
+          const states = `${r.fan_state ? '💨' : '·'} ${r.pump_state ? '💧' : '·'}`;
           return `<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/60">
             <td class="px-3 py-2 text-slate-400">${esc(r.id)}</td>
             <td class="px-3 py-2 font-medium">${esc(r.device_id)}</td>
-            <td class="px-3 py-2 text-right tabular-nums">${fmt(r.temperature, 1)}</td>
-            <td class="px-3 py-2 text-right tabular-nums">${fmt(r.humidity, 1)}</td>
             <td class="px-3 py-2 text-right tabular-nums">${fmt(r.soil_moisture, 1)}</td>
             <td class="px-3 py-2 text-right tabular-nums">${fmt(r.light_lux, 0)}</td>
             <td class="px-3 py-2 text-center">${states}</td>
@@ -839,13 +739,10 @@
       $('formDevice').value = row ? row.device_id : 'SIM-DEMO';
       $('formSource').value = row ? row.source_type : 'manual_edit';
       $('formRecordedAt').value = row ? String(row.recorded_at || '').replace(' ', 'T').slice(0, 16) : new Date().toISOString().slice(0, 16);
-      $('formTemp').value = row && row.temperature !== null ? row.temperature : '';
-      $('formHum').value = row && row.humidity !== null ? row.humidity : '';
       $('formSoil').value = row && row.soil_moisture !== null ? row.soil_moisture : '';
       $('formLux').value = row && row.light_lux !== null ? row.light_lux : '';
       $('formFan').checked = Boolean(row && Number(row.fan_state));
       $('formPump').checked = Boolean(row && Number(row.pump_state));
-      $('formLight').checked = Boolean(row && Number(row.light_state));
       $('modal').classList.remove('hidden');
       $('modal').classList.add('flex');
     }
@@ -862,13 +759,10 @@
         device_id: $('formDevice').value.trim() || 'SIM-DEMO',
         source_type: $('formSource').value,
         recorded_at: $('formRecordedAt').value ? $('formRecordedAt').value.replace('T', ' ') : null,
-        temperature: $('formTemp').value === '' ? null : Number($('formTemp').value),
-        humidity: $('formHum').value === '' ? null : Number($('formHum').value),
         soil_moisture: $('formSoil').value === '' ? null : Number($('formSoil').value),
         light_lux: $('formLux').value === '' ? null : Number($('formLux').value),
         fan_state: $('formFan').checked ? 1 : 0,
-        pump_state: $('formPump').checked ? 1 : 0,
-        light_state: $('formLight').checked ? 1 : 0
+        pump_state: $('formPump').checked ? 1 : 0
       };
       /* Mode tĩnh GitHub Pages: không cần MySQL/analytics_server.py, thêm/sửa trong bộ nhớ trình duyệt. */
       if (state.usingFallback) {
@@ -951,7 +845,7 @@
 
     $('btnExportCsv').addEventListener('click', () => {
       const rows = filteredDaily();
-      const headers = ['day', 'year_no', 'month_no', 'season', 'avg_temp_c', 'min_temp_c', 'max_temp_c', 'avg_humidity_pct', 'total_precipitation_mm', 'avg_solar_radiation_wm2', 'avg_wind_speed_kmh', 'avg_soil_moisture_m3m3', 'sample_count'];
+      const headers = ['day', 'year_no', 'month_no', 'season', 'total_precipitation_mm', 'avg_solar_radiation_wm2', 'avg_wind_speed_kmh', 'avg_soil_moisture_m3m3', 'sample_count'];
       const lines = [headers.join(',')];
       for (const row of rows) {
         lines.push(headers.map((h) => csvEscape(h === 'day' ? String(row.day || row.date || '').slice(0, 10) : row[h])).join(','));
@@ -971,8 +865,7 @@
         purpose_en: 'Filtered Da Lat climate package with metadata, intended as context for AI greenhouse analysis.',
         filters: state.filters,
         units: {
-          avg_temp_c: '°C', min_temp_c: '°C', max_temp_c: '°C',
-          avg_humidity_pct: '%', total_precipitation_mm: 'mm',
+          total_precipitation_mm: 'mm',
           avg_solar_radiation_wm2: 'W/m²', avg_wind_speed_kmh: 'km/h',
           avg_soil_moisture_m3m3: 'm³/m³', light_lux: 'lux'
         },
@@ -1018,20 +911,15 @@
       const status = payload.status || {};
       const telemetry = payload.telemetry || {};
       const actuators = payload.actuators || {};
-      const air = telemetry.air || {};
       const soil = telemetry.soil || {};
       const light = telemetry.light || {};
 
-      const temp = num(air.tempC ?? telemetry.temperature ?? telemetry.temp);
-      const hum = num(air.humPct ?? telemetry.humidity ?? telemetry.hum);
       const soilPct = num(soil.moisturePct ?? telemetry.soilMoisture ?? telemetry.soilPct ?? telemetry.soil);
       const lux = num(light.lux ?? telemetry.lux ?? telemetry.lightLux);
       /* expose cho module AI client-side */
       state.liveTelemetry = telemetry;
       state.faultMask = num((telemetry.quality || {}).faultMask);
 
-      $('liveTemp').textContent = fmt(temp, 1, '°C');
-      $('liveHum').textContent = fmt(hum, 1, '%');
       $('liveSoil').textContent = fmt(soilPct, 1, '%');
       $('liveLux').textContent = fmt(lux, 0, ' lux');
 
@@ -1070,13 +958,9 @@
         const tsLogs = feeds.map((f, idx) => ({
           id: 'ts-' + String(f.entry_id ?? idx),
           device_id: 'GH-NODE-01',
-          temperature: num(f.field1),          /* field1 nhiệt độ °C */
-          humidity: num(f.field2),             /* field2 độ ẩm không khí % */
-          /* field3 áp suất hPa không có trong sensor_logs, giữ cho export */
-          pressure: num(f.field3),
           soil_moisture: num(f.field4),        /* field4 độ ẩm đất % */
           light_lux: num(f.field5),            /* field5 ánh sáng lux */
-          fan_state: 0, pump_state: 0, light_state: 0,
+          fan_state: 0, pump_state: 0,
           source_type: 'esp32_live',
           recorded_at: String(f.created_at || '').replace('T', ' ').slice(0, 19),
           created_at: String(f.created_at || '').replace('T', ' ').slice(0, 19)
@@ -1115,7 +999,6 @@
 
     /* ---------------- render orchestration ---------------- */
     function renderAll() {
-      renderMonthlyChart();
       renderRainChart();
       renderDailyChart();
       renderSeasonChart();
@@ -1134,17 +1017,15 @@
     let mergedRemoteHistory = [];
 
     function mergeRemoteHistory(val) {
-      // /history on Firebase: array or object map; expect points like {ts, temp/temperature, hum/humidity, soil/soilPct, lux, tempC, humPct, moisturePct}
+      // /history on Firebase: array or object map; expect points like {ts, soilPct, lux}
       let rows = [];
       if (Array.isArray(val)) rows = val;
       else if (val && typeof val === 'object') rows = Object.values(val);
       mergedRemoteHistory = rows.map((r) => ({
         ts: num(r.ts || r.recorded_at_ms || r.recordedAt || r.timestamp) || Date.parse(r.recorded_at || r.recordedAt || r.day || '') || null,
-        temperature: num(r.temperature ?? r.temp ?? r.tempC ?? r.air?.tempC),
-        humidity: num(r.humidity ?? r.hum ?? r.humPct ?? r.air?.humPct),
         soilPct: num(r.soilPct ?? r.soil_moisture ?? r.soil?.moisturePct ?? r.moisturePct),
         lux: num(r.lux ?? r.light_lux ?? r.light?.lux)
-      })).filter((r) => r.ts || r.temperature !== null || r.soilPct !== null || r.lux !== null);
+      })).filter((r) => r.ts || r.soilPct !== null || r.lux !== null);
     }
 
     function renderLiveHistory() {
@@ -1160,19 +1041,12 @@
         });
         const pts = Object.values(byTs).sort((a, b) => Number(a.ts || a.timestamp || 0) - Number(b.ts || b.timestamp || 0)).slice(-50);
         const labels = pts.map((p) => { const d = new Date(Number(p.ts || p.timestamp || 0) || Date.now()); return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); });
-        // hide temp line if DHT11 faulty or whole series zero
-        const fm = Number.isFinite(state.faultMask) ? state.faultMask : 0;
-        const tempSeries = pts.map((p) => (p.temperature ?? p.tempC ?? p.temp ?? null));
-        const tempAllZero = tempSeries.length > 0 && tempSeries.every((v) => v === 0 || v === null);
-        const hideTemp = ((fm & 1) !== 0) || tempAllZero;
         const series = [
-          tempSeries,
           pts.map((p) => (p.soilPct ?? p.soil_moisture ?? p.soil?.moisturePct ?? p.soil ?? null)),
           pts.map((p) => (p.lux ?? p.light_lux ?? p.light?.lux ?? p.light ?? null))
         ];
         state.chart.data.labels = labels;
         state.chart.data.datasets.forEach((ds, i) => { ds.data = series[i]; });
-        if (state.chart.data.datasets[0]) state.chart.data.datasets[0].hidden = hideTemp;
         state.chart.update('none');
       } catch (e) { console.warn('renderLiveHistory lỗi', e); }
     }
