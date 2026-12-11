@@ -267,6 +267,7 @@
           <p id="aiHint" class="mt-3 rounded-lg bg-emerald-50 p-2.5 text-[11px] leading-relaxed text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
             ESP32 đọc cấu hình trong vòng 5 giây và tự điều chỉnh ngưỡng ẩm đất, nhiệt độ và ánh sáng.
           </p>
+          <div id="weatherForecastBlock" class="sg-weather-card mt-4" aria-live="polite"></div>
         </div>
       </div>
     </section>
@@ -873,6 +874,20 @@
         (applyState.appliedAt ? ` · APPLIED lúc ${new Date(Number(applyState.appliedAt)).toLocaleString('vi-VN')}` : '');
     }
 
+    function renderWeatherForecast() {
+      if (!window.SGAIPredict || !window.SGAIPredict.renderWeatherForecast) return null;
+      window.__SG_ANALYTICS_STATE__ = {
+        ...(window.__SG_ANALYTICS_STATE__ || {}),
+        ...state,
+        liveTelemetry: {
+          soil: { moisturePct: state.data.soil },
+          light: { lux: state.data.lux }
+        },
+        faultMask: state.data.faultMask
+      };
+      return window.SGAIPredict.renderWeatherForecast('weatherForecastBlock');
+    }
+
     function renderAll() {
       renderHeartbeat();
       renderSensors();
@@ -880,6 +895,7 @@
       renderAiForm();
       renderCalibration();
       renderSimulation();
+      renderWeatherForecast();
     }
 
     /* ============================================================
@@ -1249,9 +1265,11 @@
 
     // Cập nhật trạng thái heartbeat mỗi giây (không cần chờ onValue)
     setInterval(renderHeartbeat, 1000);
+    setInterval(renderWeatherForecast, 30 * 60 * 1000);
 
     // Vẽ lại icon Lucide sau khi CDN đã sẵn sàng (phòng trường hợp script chưa tải xong)
     if (window.lucide) lucide.createIcons();
   </script>
+  <script src="ai_predict.js"></script>
 </body>
 </html>

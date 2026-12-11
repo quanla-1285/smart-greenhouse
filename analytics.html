@@ -230,6 +230,9 @@
       </article>
     </section>
 
+    <!-- ========================= 7-DAY WEATHER FORECAST ========================= -->
+    <section id="weatherForecastBlock" class="sg-weather-card" aria-live="polite"></section>
+
     <!-- ========================= HISTORY TABLE ========================= -->
     <section class="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
@@ -998,10 +1001,16 @@
     }
 
     /* ---------------- render orchestration ---------------- */
+    function renderWeatherForecast() {
+      if (!window.SGAIPredict || !window.SGAIPredict.renderWeatherForecast) return null;
+      return window.SGAIPredict.renderWeatherForecast('weatherForecastBlock');
+    }
+
     function renderAll() {
-      renderRainChart();
-      renderDailyChart();
-      renderSeasonChart();
+      renderWeatherForecast();
+      try { renderRainChart(); } catch (e) { console.warn('renderRainChart', e); }
+      try { renderDailyChart(); } catch (e) { console.warn('renderDailyChart', e); }
+      try { renderSeasonChart(); } catch (e) { console.warn('renderSeasonChart', e); }
       renderDailyTable();
       renderLogs();
       renderAIPredict();
@@ -1093,11 +1102,13 @@
       if (window.lucide) window.lucide.createIcons();
       syncThemeIcon();
       loadHealth();
+      renderWeatherForecast();
       loadSummary().then(() => { loadLogs(); loadThingSpeak(); });
       loadLive();
       state.liveTimer = setInterval(loadLive, 5000);
       setInterval(loadThingSpeak, 60000);
       setInterval(loadHealth, 60000);
+      setInterval(renderWeatherForecast, 30 * 60 * 1000);
     }
 
     document.addEventListener('DOMContentLoaded', init);

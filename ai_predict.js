@@ -408,5 +408,266 @@
     }
   }
 
-  window.SGAIPredict = { render: render, buildCompare: buildCompare, computeForecasts: computeForecasts, buildRecommendations: buildRecommendations, applyAI: applyAI };
+  /* ==========================================================================
+   * Dự báo thời tiết 7 ngày — Open-Meteo (không API key), Đà Lạt
+   * Cache localStorage riêng cho Đà Lạt; tự làm mới mỗi 30 phút.
+   * ======================================================================== */
+  var WEATHER_CACHE_KEY = 'sg.weather.dalat.openMeteo.7d.v1';
+  var WEATHER_CACHE_TTL_MS = 30 * 60 * 1000;
+  var WEATHER_REFRESH_MS = 30 * 60 * 1000;
+  var WEATHER_LOCATION_LABEL = 'Đà Lạt, Lâm Đồng (11.94°N, 108.46°E)';
+  var WEATHER_URL = 'https://api.open-meteo.com/v1/forecast?latitude=11.9404&longitude=108.4583&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max&timezone=Asia%2FBangkok&forecast_days=7';
+
+  function weatherNum(v) { var n = Number(v); return Number.isFinite(n) ? n : null; }
+  function weatherMeta(code) {
+    var c = Number(code);
+    if (c === 0) return { icon: '☀️', label: 'Trời quang' };
+    if (c === 1) return { icon: '🌤️', label: 'Ít mây' };
+    if (c === 2) return { icon: '⛅', label: 'Mây rải rác' };
+    if (c === 3) return { icon: '☁️', label: 'Trời âm u' };
+    if (c === 45 || c === 48) return { icon: '🌫️', label: 'Sương mù / độ ẩm cao' };
+    if (c >= 51 && c <= 57) return { icon: '🌦️', label: 'Mưa phùn' };
+    if (c >= 61 && c <= 67) return { icon: '🌧️', label: 'Mưa' };
+    if (c >= 71 && c <= 77) return { icon: '❄️', label: 'Tuyết / băng' };
+    if (c >= 80 && c <= 82) return { icon: '🌦️', label: 'Mưa rào' };
+    if (c === 85 || c === 86) return { icon: '🌨️', label: 'Mưa tuyết' };
+    if (c >= 95) return { icon: '⛈️', label: 'Dông / mưa giông' };
+    return { icon: '🌡️', label: 'Thời tiết' };
+  }
+
+  function weatherDayLabel(dateStr, index) {
+    var d = new Date(String(dateStr || '') + 'T00:00:00');
+    if (isNaN(d.getTime())) return 'Ngày ' + (index + 1);
+    var weekday = d.toLocaleDateString('vi-VN', { weekday: 'long' });
+    var date = d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    if (index === 0) return 'Hôm nay · ' + date;
+    return weekday.charAt(0).toUpperCase() + weekday.slice(1) + ' · ' + date;
+  }
+
+  function parseWeatherForecast(json) {
+    var daily = json && json.daily ? json.daily : {};
+    var times = Array.isArray(daily.time) ? daily.time : [];
+    var out = [];
+    for (var i = 0; i < Math.min(7, times.length); i++) {
+      var tempMin = weatherNum(daily.temperature_2m_min && daily.temperature_2m_min[i]);
+      var tempMax = weatherNum(daily.temperature_2m_max && daily.temperature_2m_max[i]);
+      var probability = weatherNum(daily.precipitation_probability_max && daily.precipitation_probability_max[i]);
+      var precipitation = weatherNum(daily.precipitation_sum && daily.precipitation_sum[i]);
+      var weathercode = weatherNum(daily.weathercode && daily.weathercode[i]);
+      if (weathercode === null && Array.isArray(daily.weather_code)) weathercode = weatherNum(daily.weather_code[i]);
+      out.push({
+        date: times[i],
+        weathercode: weathercode === null ? -1 : weathercode,
+        tempMin: tempMin,
+        tempMax: tempMax,
+        precipitationProbabilityMax: probability === null ? 0 : clamp(probability, 0, 100),
+        precipitationSum: precipitation === null ? 0 : Math.max(0, precipitation)
+      });
+    }
+    return out;
+  }
+
+  function readWeatherCache() {
+    try {
+      var cached = JSON.parse(localStorage.getItem(WEATHER_CACHE_KEY) || 'null');
+      if (!cached || !Array.isArray(cached.days) || !cached.days.length) return null;
+      if (Number(cached.savedAt || 0) + WEATHER_CACHE_TTL_MS < Date.now()) return null;
+      return cached;
+    } catch (_) { return null; }
+  }
+
+  function readWeatherCacheStale() {
+    try {
+      var cached = JSON.parse(localStorage.getItem(WEATHER_CACHE_KEY) || 'null');
+      return cached && Array.isArray(cached.days) && cached.days.length ? cached : null;
+    } catch (_) { return null; }
+  }
+
+  function saveWeatherCache(days) {
+    var packed = { savedAt: Date.now(), location: WEATHER_LOCATION_LABEL, days: days };
+    try { localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify(packed)); } catch (_) {}
+    return packed;
+  }
+
+  async function fetchWeatherForecast(force) {
+    if (!force) {
+      var cached = readWeatherCache();
+      if (cached) return cached;
+    }
+    var response = await fetch(WEATHER_URL, { cache: 'no-store' });
+    if (!response.ok) throw new Error('Open-Meteo HTTP ' + response.status);
+    var json = await response.json();
+    var days = parseWeatherForecast(json);
+    if (!days.length) throw new Error('Open-Meteo không trả dữ liệu daily.');
+    return saveWeatherCache(days);
+  }
+
+  function buildWeatherRecommendations(days, live) {
+    days = Array.isArray(days) ? days.slice(0, 7) : [];
+    live = live || currentLive();
+    var recs = [];
+    if (!days.length) return recs;
+
+    var near = days.slice(0, 3);
+    var soilPct = weatherNum(live.soilPct);
+    var lux = weatherNum(live.lux);
+    var rainDay = near.filter(function (d) {
+      return (d.precipitationProbabilityMax || 0) >= 45 || (d.precipitationSum || 0) >= 1;
+    }).sort(function (a, b) { return (b.precipitationProbabilityMax || 0) - (a.precipitationProbabilityMax || 0); })[0];
+    var rainSoon = Boolean(rainDay);
+    var rainStrong = near.some(function (d) { return (d.precipitationProbabilityMax || 0) >= 60 && (d.precipitationSum || 0) >= 3; });
+    var fogDay = near.filter(function (d) { return d.weathercode === 45 || d.weathercode === 48; })[0];
+    var hotDay = days.filter(function (d) { return d.tempMax !== null && d.tempMax >= 31; }).sort(function (a, b) { return b.tempMax - a.tempMax; })[0];
+    var coolNightDay = days.filter(function (d) { return d.tempMin !== null && d.tempMin >= 13 && d.tempMin <= 16; })[0];
+    var rainDayLabel = rainDay ? weatherDayLabel(rainDay.date, days.indexOf(rainDay)) : '';
+
+    // 1) Rain: protect plants from over-irrigation; reduce watering.
+    if (rainSoon) {
+      recs.push({
+        kind: 'weather-rain', title: 'Giảm tưới khi sắp mưa', level: rainStrong ? 'warn' : 'info',
+        text: rainDayLabel + ': xác suất mưa ' + Math.round(rainDay.precipitationProbabilityMax || 0) + '%, lượng mưa ' + round(rainDay.precipitationSum || 0, 1) + ' mm. ' +
+          (soilPct !== null ? 'Độ ẩm đất hiện tại ' + round(soilPct, 1) + '%; ' : 'Kiểm tra độ ẩm đất; ') +
+          'kiểm tra độ ẩm trước khi tưới, bỏ tưới nếu mưa đủ, giảm lượng nước nếu vẫn cần và tránh úng rễ. Nhớ mưa chiều và sương mù ẩm.',
+        action: { pump: false }
+      });
+    } else if (soilPct !== null && soilPct < 40) {
+      recs.push({
+        kind: 'weather-soil', title: 'Đất khô + không sắp mưa', level: 'warn',
+        text: 'Độ ẩm đất GPIO34 hiện ' + round(soilPct, 1) + '% < 40%. Không có mưa đáng kể 3 ngày tới; kiểm tra Pump và tưới nhẹ nếu không có điều kiện khác cản trở.',
+        action: { pump: true }
+      });
+    } else if (soilPct !== null && soilPct > 65) {
+      recs.push({ kind: 'weather-soil', title: 'Đất đủ ẩm', level: 'ok', text: 'Độ ẩm đất hiện ' + round(soilPct, 1) + '%; không cần thêm Bơm.', action: { pump: false } });
+    }
+
+    // 2) Cool nights 13–16°C + humidity: reduce dew/mold + ventilation timing.
+    if (coolNightDay) {
+      recs.push({
+        kind: 'weather-night', title: 'Đêm mát 13–16°C: phòng sương & nấm mốc', level: 'info',
+        text: weatherDayLabel(coolNightDay.date, days.indexOf(coolNightDay)) + ': nhiệt thấp ~' + round(coolNightDay.tempMin, 1) + '°C. ' +
+          'Ban đêm hạn chế quạt thông gió khi sương dày, đóng kín hạn chế thốt nước, tránh tưới lá; buổi sáng khi thấm khô có thể mở Quạt. ' +
+          (fogDay ? 'Có sương mù / độ ẩm cao; ưu tiên thông thoáng và không để ướt nấm mốc.' : 'Theo dõi độ ẩm và khoảng thông gió.') + ' Hạn chế tưới chiều nếu mưa sắp đến.',
+        action: null
+      });
+    }
+
+    // 3) Fog / wet weather: ventilation strategy, protect leaves + soil.
+    if (fogDay) {
+      recs.push({
+        kind: 'weather-fog', title: 'Sương mù ẩm cao', level: 'info',
+        text: weatherDayLabel(fogDay.date, days.indexOf(fogDay)) + ': sương mù. Ban ngày có thể mở Quạt khi không khí đã khô để khỏi nấm; ban đêm hạn chế khi sương, kiểm tra lá ướt, không tưới ướt lá. ' +
+          (soilPct !== null ? 'Độ ẩm đất GPIO34 hiện ' + round(soilPct, 1) + '%; ' : '') + 'chỉ tưới khi đất cần và không sắp mưa.',
+        action: null
+      });
+    }
+
+    // 4) Hot afternoons: cooling + evaporation + watering scheduling.
+    if (hotDay) {
+      recs.push({
+        kind: 'weather-heat', title: 'Hạ nhiệt buổi trưa', level: 'info',
+        text: weatherDayLabel(hotDay.date, days.indexOf(hotDay)) + ': cao ~' + round(hotDay.tempMax, 1) + '°C. ' +
+          'Buổi trưa nóng, mở Quạt thông gió khi không khí nóng hơn nhà kính hoặc dùng che nắng/điều khiển thông gió khác; tưới nhẹ sớm sáng nếu đất khô và không mưa, tránh Bơm giữa trưa. ' +
+          (lux !== null ? 'Ánh sáng BH1750 hiện ' + round(lux, 0) + ' lux; không suy kết luận nhiệt chỉ từ lux.' : 'Ánh sáng BH1750 hiện chưa có; không suy kết luận chỉ từ thời tiết.'),
+        action: { fan: true }
+      });
+    }
+
+    // Explicit guard: current sensors are only soil + BH1750; actuators are Pump + Fan.
+    if (!recs.length) {
+      recs.push({ kind: 'weather', title: 'Theo dõi thời tiết 7 ngày', level: 'ok', text: 'Không có dấu hiệu mưa/sương/mưa chiều/mưa buổi chiều, sương mù, 13–16°C ban đêm hoặc nóng buổi trưa. Dùng Độ ẩm đất GPIO34 + Ánh sáng BH1750 để quyết định Bơm/Quạt.', action: null });
+    }
+    return recs;
+  }
+
+  function ensureWeatherCss() {
+    if (document.getElementById('sgWeatherCss')) return;
+    var style = document.createElement('style'); style.id = 'sgWeatherCss';
+    style.textContent = [
+      '.sg-weather-card{background:#1e1b24!important;color:#f8fafc!important;border:1px solid #fb7185;border-radius:1rem;padding:1.25rem;margin:1rem 0;box-shadow:0 1px 3px rgba(0,0,0,.35)}',
+      '.sg-weather-card h3,.sg-weather-card h4,.sg-weather-card p,.sg-weather-card span,.sg-weather-card b,.sg-weather-card strong{color:#f8fafc!important}',
+      '.sg-weather-card .weather-muted{color:#cbd5e1!important}',
+      '.sg-weather-location{color:#f8fafc!important;font-weight:700;margin:.25rem 0}',
+      '.sg-weather-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:.75rem;margin-top:1rem}',
+      '.sg-weather-day{background:#1e1b24!important;color:#f8fafc!important;border:1px solid rgba(248,250,252,.18);border-radius:.75rem;padding:.8rem;min-width:0}',
+      '.sg-weather-day .weather-day-name{font-size:.7rem;line-height:1.25;color:#cbd5e1!important;margin-bottom:.4rem;overflow-wrap:anywhere}',
+      '.sg-weather-day .weather-icon{font-size:1.5rem;margin:.1rem 0}',
+      '.sg-weather-day .weather-label{font-size:.72rem;color:#cbd5e1!important;margin:.15rem 0 .45rem}',
+      '.sg-weather-day .weather-temps{font-size:.92rem;font-weight:700;color:#f8fafc!important;margin:.3rem 0}',
+      '.sg-weather-day .weather-metrics{font-size:.72rem;line-height:1.45;color:#cbd5e1!important}',
+      '.sg-weather-day .weather-metrics b{color:#f8fafc!important}',
+      '.sg-weather-recs{margin-top:1rem;display:grid;gap:.65rem}',
+      '.sg-weather-rec{background:#1e1b24!important;color:#f8fafc!important;border:1px solid rgba(251,113,133,.45);border-left:4px solid #fb7185;border-radius:.75rem;padding:.8rem}',
+      '.sg-weather-rec p{margin:.3rem 0 0;color:#f8fafc!important;font-size:.75rem;line-height:1.5}',
+      '.sg-weather-rec .weather-muted{color:#cbd5e1!important}',
+      '.sg-weather-card button{background:#fb7185!important;color:#1e1b24!important;border-radius:.5rem;padding:.65rem;font-weight:700;width:100%;margin-top:1rem}',
+      '.sg-weather-card button:hover{filter:brightness(1.08)}',
+      '.sg-weather-error{color:#fecdd3!important}'
+    ].join('\\n');
+    document.head.appendChild(style);
+  }
+
+  async function renderWeatherForecast(target, recsTarget, force) {
+    var el = typeof target === 'string' ? $(target) : target; if (!el) return null;
+    var recsEl = null;
+    if (recsTarget) recsEl = typeof recsTarget === 'string' ? $(recsTarget) : recsTarget;
+    ensureWeatherCss();
+    el.className = 'sg-weather-card';
+    el.innerHTML = '<h3>Dự báo thời tiết 7 ngày tới — Đà Lạt</h3><p class="sg-weather-location">' + esc(WEATHER_LOCATION_LABEL) + '</p><p class="weather-muted">Đang tải Open-Meteo...</p>';
+    try {
+      var packed = await fetchWeatherForecast(force);
+      var days = packed.days.slice(0, 7);
+      var recs = buildWeatherRecommendations(days, currentLive());
+      var dayHtml = days.map(function (d, i) {
+        var meta = weatherMeta(d.weathercode);
+        return '<article class="sg-weather-day">' +
+          '<div class="weather-day-name">' + esc(weatherDayLabel(d.date, i)) + '</div>' +
+          '<div class="weather-icon" aria-hidden="true">' + meta.icon + '</div>' +
+          '<div class="weather-label">' + esc(meta.label) + '</div>' +
+          '<div class="weather-temps">Thấp ' + fmtV(d.tempMin === null ? null : round(d.tempMin, 1), '°C') + ' · Cao ' + fmtV(d.tempMax === null ? null : round(d.tempMax, 1), '°C') + '</div>' +
+          '<div class="weather-metrics">☔ Xác suất mưa <b>' + Math.round(d.precipitationProbabilityMax || 0) + '%</b><br/>Lượng mưa <b>' + round(d.precipitationSum || 0, 1) + ' mm</b></div>' +
+          '</article>';
+      }).join('');
+      var recHtml = recs.map(function (r) {
+        return '<div class="sg-weather-rec"><strong>' + esc(r.title) + '</strong><p>' + esc(r.text) + '</p></div>';
+      }).join('');
+      var savedAt = packed.savedAt ? new Date(Number(packed.savedAt)).toLocaleString('vi-VN') : '';
+      el.innerHTML =
+        '<h3>Dự báo thời tiết 7 ngày tới — Đà Lạt</h3>' +
+        '<p class="sg-weather-location">' + esc(WEATHER_LOCATION_LABEL) + '</p>' +
+        '<p class="weather-muted">Open-Meteo · no key · cache localStorage 30 phút' + (savedAt ? ' · cập nhật ' + esc(savedAt) : '') + '</p>' +
+        '<div class="sg-weather-grid">' + dayHtml + '</div>' +
+        '<div class="sg-weather-recs">' + recHtml + '</div>' +
+        '<button id="sgWeatherRefresh" type="button">Làm mới dự báo</button>';
+      var refresh = document.getElementById('sgWeatherRefresh'); if (refresh) refresh.addEventListener('click', function () { renderWeatherForecast(el, recsEl, true); });
+      var recTargetEl = recsEl;
+      if (recTargetEl) recTargetEl.innerHTML = recHtml; // optional separate rec frame
+      window.__SG_WEATHER__ = { days: days, recommendations: recs, location: WEATHER_LOCATION_LABEL, cacheKey: WEATHER_CACHE_KEY, savedAt: packed.savedAt };
+      return window.__SG_WEATHER__;
+    } catch (e) {
+      var stale = readWeatherCacheStale();
+      if (stale && stale.days) {
+        // Render stale cache when network unavailable rather than block AI.
+        try {
+          var staleDays = stale.days.slice(0, 7);
+          // Re-render from stale in a simple compact form.
+          el.innerHTML = '<h3>Dự báo thời tiết 7 ngày tới — Đà Lạt</h3><p class="sg-weather-location">' + esc(WEATHER_LOCATION_LABEL) + '</p><p class="weather-muted">Không tải được mạng; hiện cache cũ.</p><div class="sg-weather-grid">' + staleDays.map(function (d, i) { return '<article class="sg-weather-day"><div class="weather-day-name">' + esc(weatherDayLabel(d.date, i)) + '</div><div class="weather-temps">Thấp ' + fmtV(d.tempMin, '°C') + ' · Cao ' + fmtV(d.tempMax, '°C') + '</div><div class="weather-metrics">Mưa ' + Math.round(d.precipitationProbabilityMax || 0) + '% · ' + round(d.precipitationSum || 0, 1) + ' mm</div></article>'; }).join('') + '</div>';
+        } catch (_) {}
+      } else {
+        el.innerHTML = '<h3>Dự báo thời tiết 7 ngày tới — Đà Lạt</h3><p class="sg-weather-location">' + esc(WEATHER_LOCATION_LABEL) + '</p><p class="sg-weather-error">Không tải được Open-Meteo: ' + esc(e.message || e) + '. Không chặn AI hiện tại; kiểm tra mạng rồi làm mới.</p>';
+      }
+      return null;
+    }
+  }
+
+  window.SGAIPredict = {
+    render: render,
+    renderWeatherForecast: renderWeatherForecast,
+    fetchWeatherForecast: fetchWeatherForecast,
+    buildWeatherRecommendations: buildWeatherRecommendations,
+    weatherRecommendations: buildWeatherRecommendations,
+    buildCompare: buildCompare,
+    computeForecasts: computeForecasts,
+    buildRecommendations: buildRecommendations,
+    applyAI: applyAI
+  };
 })();
