@@ -323,6 +323,32 @@
             Mỗi lần lưu, dashboard tăng <code>revision</code> và đặt <code>applyState = PENDING</code>. Firmware đọc thay đổi, ghi NVS rồi phản hồi <code>APPLIED</code>.
           </p>
         </div>
+
+        <!-- Demo / Simulated Soil Moisture -->
+        <article id="simulationPanel" class="relay-card rounded-2xl border border-amber-300 bg-amber-50 p-5 shadow-sm dark:border-amber-900 dark:bg-slate-900">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="flex items-center gap-2 text-sm font-bold"><i data-lucide="sparkles" class="h-4 w-4 text-amber-500"></i>Chế độ giả lập độ ẩm đất</h2>
+              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Dùng cho thuyết trình khi GPIO34 bị lỗi; không đọc cảm biến thật khi bật.</p>
+            </div>
+            <label class="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800" for="simSoilEnabled">
+              <input id="simSoilEnabled" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-emerald-600" />
+              <span id="simulationStatus">Đang tắt</span>
+            </label>
+          </div>
+
+          <div class="mt-5">
+            <div class="mb-2 flex items-center justify-between gap-3">
+              <label for="simSoilMoisture" class="text-xs font-semibold text-slate-600 dark:text-slate-300">Độ ẩm đất giả lập</label>
+              <output id="simSoilMoistureValue" for="simSoilMoisture" class="sensor-value rounded-lg bg-white px-3 py-1 text-sm font-bold tabular-nums text-slate-900 dark:bg-slate-800 dark:text-[#f8fafc]">50%</output>
+            </div>
+            <input id="simSoilMoisture" type="range" min="0" max="100" step="1" value="50" class="w-full accent-emerald-600" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" />
+            <div class="mt-1 flex justify-between text-[10px] text-slate-400"><span>0%</span><span>45–55% tự dao động nhẹ</span><span>100%</span></div>
+          </div>
+          <p class="mt-3 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+            Khi kéo slider thủ công, không tự dao động nhẹ; bật lại chế độ để trở về dao động quanh <b>45–55%</b>. Giá trị được ghi lên Firebase <code>simulation/soilEnabled</code> + <code>simulation/soilMoisture</code>.
+          </p>
+        </article>
       </div>
     </section>
 
@@ -451,7 +477,7 @@
 
     // Các path Firebase được lắng nghe. Primary = ROOT (firmware v2);
     // các path còn lại hỗ trợ firmware bản rút gọn /control, /ai_config, …
-    const LISTEN_PATHS = [ROOT, 'control', 'ai_config', 'telemetry', 'status', 'actuators', 'relays', 'calibration'];
+    const LISTEN_PATHS = [ROOT, 'control', 'ai_config', 'telemetry', 'status', 'actuators', 'relays', 'calibration', 'simulation'];
 
     /* ============================================================
        2. TIỆN ÍCH CHUNG
@@ -504,6 +530,40 @@
       chart: null,
       chartReady: false
     };
+
+    /* ============================================================
+       Demo / Simulated Soil Moisture
+       Firebase: simulation/soilEnabled + simulation/soilMoisture
+       ============================================================ */
+    let simEnabled = false;
+    let simMoisture = 50;
+    let simManual = false;       // user dragged slider in this enable session
+    let simDragging = false;
+    let simTimer = null;
+    let simWriteTimer = null;
+    const SIM_DEFAULT = 50;
+    const SIM_WAVE_MIN = 45;
+    const SIM_WAVE_MAX = 55;
+
+    function clampPct(value) {
+      const n = Number(value);
+      return Math.max(0, Math.min(100, Number.isFinite(n) ? n : SIM_DEFAULT));
+    }
+
+    function renderSimulation() {
+      const toggle = $('simSoilEnabled');
+      const slider = $('simSoilMoisture');
+      const output = $('simSoilMoistureValue');
+      const status = $('simulationStatus');
+      if (!toggle || !slider || !output) return;
+      const value = clampPct(simMoisture);
+      toggle.checked = simEnabled;
+      slider.disabled = !simEnabled;
+      slider.value = String(value);
+      slider.setAttribute('aria-valuenow', String(Math.round(value)));
+      output.textContent = `${Math.round(value)}%`;
+      if (status) status.textContent = !simEnabled ? 'Đang tắt' : (simManual ? 'Thủ công' : 'Tự dao động 45–55%');
+    }
 
     function toast(message, kind = 'info') {
       const colors = {
@@ -604,11 +664,19 @@
       const aiCfg = part('ai_config');
       const rootRelays = part('relays');
       const rootCal = part('calibration');
+      const simulation = part('simulation');
 
       const tele = firstObj(dev.telemetry?.current, rootTele.current, rootTele, dev.telemetry);
       const status = firstObj(dev.status, rootStatus);
       const actual = firstObj(dev.actuators?.actual, rootAct.actual, rootAct);
       const aiReason = first(status.aiReason, dev.status?.aiReason);
+
+      if (!simDragging) {
+        const previouslyEnabled = simEnabled;
+        simEnabled = toBool(simulation.soilEnabled);
+        const remoteMoisture = num(simulation.soilMoisture);
+        simMoisture = remoteMoisture === null ? (simEnabled && !previouslyEnabled ? SIM_DEFAULT : simMoisture) : clampPct(remoteMoisture);
+      }
 
       state.data = {
         soil: num(first(tele.soil?.moisturePct, tele.soilMoisture, tele.soil, tele.soilPct)),
@@ -801,6 +869,7 @@
       renderRelays();
       renderAiForm();
       renderCalibration();
+      renderSimulation();
     }
 
     /* ============================================================
@@ -852,6 +921,52 @@
       clearOverrideAfter(key);
     }
 
+    async function writeSimulationMoisture(value) {
+      return writePaths({
+        [`${ROOT}/simulation/soilMoisture`]: clampPct(value)
+      });
+    }
+
+    function scheduleSimulationMoistureWrite(value, delay = 50) {
+      if (simWriteTimer) clearTimeout(simWriteTimer);
+      simWriteTimer = setTimeout(async () => {
+        simWriteTimer = null;
+        const ok = await writeSimulationMoisture(value);
+        if (!ok) toast('Không ghi được độ ẩm giả lập lên Firebase.', 'error');
+      }, delay);
+    }
+
+    async function setSimulationEnabled(enabled) {
+      const on = Boolean(enabled);
+      simEnabled = on;
+      simDragging = false;
+      simManual = false;
+      if (simWriteTimer) clearTimeout(simWriteTimer);
+      simWriteTimer = null;
+      if (on) simMoisture = SIM_DEFAULT;
+      renderSimulation();
+      const paths = { [`${ROOT}/simulation/soilEnabled`]: on };
+      if (on) paths[`${ROOT}/simulation/soilMoisture`] = SIM_DEFAULT;
+      const ok = await writePaths(paths);
+      if (!ok) {
+        simEnabled = !on;
+        renderSimulation();
+        return;
+      }
+      toast(on ? 'Đã bật chế độ giả lập độ ẩm đất' : 'Đã tắt chế độ giả lập độ ẩm đất', 'success');
+    }
+
+    function tickSimulation() {
+      if (!simEnabled || simManual || simDragging) return;
+      // Natural, gentle oscillation in [45,55] until admin drags slider.
+      const phase = (Date.now() / 3000) % (Math.PI * 2);
+      const midpoint = (SIM_WAVE_MIN + SIM_WAVE_MAX) / 2;       // 50
+      const amplitude = (SIM_WAVE_MAX - SIM_WAVE_MIN) / 2;      // 5
+      simMoisture = clampPct(midpoint + amplitude * Math.sin(phase));
+      renderSimulation();
+      scheduleSimulationMoistureWrite(simMoisture);
+    }
+
     async function applyAiConfig() {
       const plant = $('plantType').value;
       const stage = $('growthStage').value;
@@ -887,6 +1002,30 @@
       const ok = await writePaths(paths);
       if (ok) toast(`Đã gửi hiệu chuẩn (revision ${rev}), chờ ESP32 xác nhận`, 'success');
     }
+
+    const simToggle = $('simSoilEnabled');
+    const simSlider = $('simSoilMoisture');
+    if (simToggle) simToggle.addEventListener('change', (event) => setSimulationEnabled(event.target.checked));
+    if (simSlider) {
+      simSlider.addEventListener('pointerdown', () => { simDragging = true; });
+      simSlider.addEventListener('input', (event) => {
+        simDragging = true;
+        simManual = true;
+        simMoisture = clampPct(event.target.value);
+        renderSimulation();
+        scheduleSimulationMoistureWrite(simMoisture);
+      });
+      simSlider.addEventListener('change', (event) => {
+        simDragging = false;
+        simManual = true;
+        simMoisture = clampPct(event.target.value);
+        renderSimulation();
+        scheduleSimulationMoistureWrite(simMoisture, 0);
+      });
+      simSlider.addEventListener('pointerup', () => { simDragging = false; renderSimulation(); });
+    }
+    simTimer = setInterval(tickSimulation, 1000);
+    renderSimulation();
 
     $('modeAuto').addEventListener('click', () => setMode('AUTO'));
     $('modeManual').addEventListener('click', () => setMode('MANUAL'));
