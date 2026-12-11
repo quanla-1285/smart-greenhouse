@@ -325,7 +325,7 @@
               <th class="px-3 py-2.5 text-right font-semibold">Độ ẩm</th>
               <th class="px-3 py-2.5 text-right font-semibold">Đất</th>
               <th class="px-3 py-2.5 text-right font-semibold">Lux</th>
-              <th class="px-3 py-2.5 text-center font-semibold">Quạt/Bơm/Đèn</th>
+              <th class="px-3 py-2.5 text-center font-semibold">Quạt/Bơm</th>
               <th class="px-3 py-2.5 font-semibold">Nguồn</th>
               <th class="px-3 py-2.5 font-semibold">Thời điểm</th>
               <th class="px-3 py-2.5 text-right font-semibold">Thao tác</th>
@@ -1006,8 +1006,7 @@
     function setActuatorChips(act) {
       const items = [
         ['Quạt', act.fan],
-        ['Bơm', act.pump],
-        ['Đèn', act.growLight ?? act.light ?? act.grow]
+        ['Bơm', act.pump]
       ];
       $('liveActuators').innerHTML = items.map(([name, value]) => {
         const on = value === true || value === 1 || String(value).toLowerCase() === 'true' || String(value).toLowerCase() === 'on';

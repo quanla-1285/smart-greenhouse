@@ -299,13 +299,9 @@
   function buildRecommendations(cmp, live, fc) {
     var recs = [];
     var samples = cmp.samples;
-    var curHour = (new Date()).getHours();
-    var dhtBad = dhtFaulty();
     var soilNow = live.soilPct;
     var drying = soilHistoricalDryingPerHour(samples);
-    var tempForLogic = dhtBad ? (cmp.tempAvg != null ? cmp.tempAvg : null) : live.tempC;
     var nightRisk = coldNightRisk(samples);
-    var lux = luxRecommendation(samples, curHour, live.lux);
 
     // --- Tưới tiêu ---
     var pumpSec = pumpSeconds(soilNow, drying);
@@ -334,12 +330,7 @@
       recs.push({ kind: 'fan', title: 'Nhiệt độ & Sương đêm', level: 'ok', text: 'Đêm cùng kỳ không dưới ' + COLD_NIGHT_C + '°C; vận hành quạt bình thường.', action: null });
     }
 
-    // --- Ánh sáng quang hợp ---
-    if (lux.rec) {
-      recs.push({ kind: 'grow', title: 'Ánh sáng quang hợp', level: 'warn', text: 'Sáng hiện tại ' + lux.current + ' lux < TB cùng giờ lịch sử ~' + lux.hist + '. Bật đèn bổ sung.', action: { grow: true } });
-    } else {
-      recs.push({ kind: 'grow', title: 'Ánh sáng quang hợp', level: 'ok', text: 'Ánh sáng đủ so với cùng giờ lịch sử; không cần đèn.', action: { grow: false } });
-    }
+    // Chỉ có relay Bơm + Quạt; ánh sáng BH1750 được hiển thị nhưng không điều khiển đèn.
 
     // đặc thù khí hậu cùng kỳ
     if (cmp.rainAvg !== null && cmp.rainAvg < 1.5) recs.push({ kind: 'climate', title: 'Khí hậu cùng kỳ', level: 'info', text: 'Đầu tháng 12 Đà Lạt ít mưa (mưa TB cùng kỳ ~' + cmp.rainAvg + ' mm). Chú ý khô hạn.', action: null });
@@ -427,7 +418,6 @@
       if (r.action.pump === true) { desired.pump = true; pumpRec = r; }
       if (r.action.pump === false) desired.pump = false;
       if (r.action.fan === true) desired.fan = true; if (r.action.fan === false) desired.fan = false;
-      if (r.action.grow === true) desired.growLight = true; if (r.action.grow === false) desired.growLight = false;
     });
     // firmware `pull_firebase` chỉ áp dụng relay khi MANUAL; chuyển sang MANUAL + desired
     var base = FIREBASE_BASE + DEVICE_ROOT;

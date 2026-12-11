@@ -132,11 +132,11 @@
     </nav>
 
     <!-- ------------------------------------------------------------
-         TAB 1: TỔNG QUAN — 5 cảm biến, thời tiết, relay, AI rule engine
+         TAB 1: TỔNG QUAN — Độ ẩm đất, Ánh sáng, Bơm & Quạt
          ------------------------------------------------------------ -->
     <section id="tab-overview" class="space-y-6 fade-in">
-      <!-- 5 thẻ telemetry -->
-      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <!-- 2 thẻ cảm biến chính -->
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <article id="card-soil" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-colors dark:border-slate-800 dark:bg-slate-900">
           <div class="flex items-start justify-between gap-1">
             <div class="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -146,39 +146,6 @@
           </div>
           <div class="mt-3 flex items-baseline gap-1"><span id="v-soil" class="text-2xl font-bold tabular-nums sm:text-3xl">—</span><span class="text-sm text-slate-400">%</span></div>
           <p id="s-soil" class="mt-1 truncate text-[11px] text-slate-400">Capacitive · GPIO34</p>
-        </article>
-
-        <article id="card-temp" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-colors dark:border-slate-800 dark:bg-slate-900">
-          <div class="flex items-start justify-between gap-1">
-            <div class="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              <i data-lucide="thermometer" class="h-4 w-4 shrink-0"></i><span>Nhiệt độ</span>
-            </div>
-            <span id="badge-temp" class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">—</span>
-          </div>
-          <div class="mt-3 flex items-baseline gap-1"><span id="v-temp" class="text-2xl font-bold tabular-nums sm:text-3xl">—</span><span class="text-sm text-slate-400">°C</span></div>
-          <p class="mt-1 truncate text-[11px] text-slate-400">DHT11 · GPIO4</p>
-        </article>
-
-        <article id="card-hum" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-colors dark:border-slate-800 dark:bg-slate-900">
-          <div class="flex items-start justify-between gap-1">
-            <div class="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              <i data-lucide="waves" class="h-4 w-4 shrink-0"></i><span>Ẩm không khí</span>
-            </div>
-            <span id="badge-hum" class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">—</span>
-          </div>
-          <div class="mt-3 flex items-baseline gap-1"><span id="v-hum" class="text-2xl font-bold tabular-nums sm:text-3xl">—</span><span class="text-sm text-slate-400">%</span></div>
-          <p class="mt-1 truncate text-[11px] text-slate-400">DHT11 · GPIO4</p>
-        </article>
-
-        <article id="card-pressure" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-colors dark:border-slate-800 dark:bg-slate-900">
-          <div class="flex items-start justify-between gap-1">
-            <div class="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              <i data-lucide="gauge" class="h-4 w-4 shrink-0"></i><span>Áp suất</span>
-            </div>
-            <span id="badge-pressure" class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">—</span>
-          </div>
-          <div class="mt-3 flex items-baseline gap-1"><span id="v-pressure" class="text-2xl font-bold tabular-nums sm:text-3xl">—</span><span class="text-sm text-slate-400">hPa</span></div>
-          <p class="mt-1 truncate text-[11px] text-slate-400">DHT11 không hỗ trợ áp suất</p>
         </article>
 
         <article id="card-lux" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-colors dark:border-slate-800 dark:bg-slate-900">
@@ -193,8 +160,6 @@
         </article>
       </div>
 
-      <!-- Cảm biến mất kết nối (thu gọn, không hiện 0.0 cảnh báo đỏ ở lưới chính) -->
-      <div id="sensorFaults" class="hidden rounded-2xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200"></div>
       <!-- Điều khiển + AI Rule Engine -->
       <div class="grid gap-5 lg:grid-cols-3">
         <div class="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:col-span-2">
@@ -214,7 +179,7 @@
             </div>
           </div>
 
-          <div class="grid gap-3 sm:grid-cols-3">
+          <div class="grid gap-3 sm:grid-cols-2">
             <!-- Quạt -->
             <article class="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/50">
               <div class="flex items-center justify-between">
@@ -225,18 +190,6 @@
               <p class="text-[11px] text-slate-400">GPIO19 · Relay 1</p>
               <p id="relay-fan-reason" class="mt-2 min-h-[2.6rem] text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">Đang chờ dữ liệu…</p>
               <button id="btn-fan" type="button" class="relay-btn mt-2 w-full rounded-lg bg-slate-800 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-700">Bật quạt</button>
-            </article>
-
-            <!-- Đèn grow -->
-            <article class="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/50">
-              <div class="flex items-center justify-between">
-                <div class="grid h-9 w-9 place-items-center rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-300"><i data-lucide="lightbulb" class="h-4 w-4"></i></div>
-                <span id="relay-grow-state" class="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">TẮT</span>
-              </div>
-              <h3 class="mt-3 text-sm font-semibold">Đèn trồng cây</h3>
-              <p class="text-[11px] text-slate-400">Grow Light · GPIO23</p>
-              <p id="relay-grow-reason" class="mt-2 min-h-[2.6rem] text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">Đang chờ dữ liệu…</p>
-              <button id="btn-grow" type="button" class="relay-btn mt-2 w-full rounded-lg bg-slate-800 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-700">Bật đèn</button>
             </article>
 
             <!-- Bơm nước -->
@@ -305,7 +258,7 @@
          TAB 2: HIỆU CHUẨN CẢM BIẾN THẬT
          ------------------------------------------------------------ -->
     <section id="tab-calibration" class="hidden space-y-5 fade-in">
-      <div class="grid gap-5 lg:grid-cols-2">
+      <div class="grid gap-5">
         <!-- Raw ADC độ ẩm đất -->
         <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <h2 class="flex items-center gap-2 text-sm font-bold sm:text-base"><i data-lucide="droplets" class="h-4 w-4 text-emerald-500"></i>Hiệu chuẩn cảm biến độ ẩm đất</h2>
@@ -343,41 +296,15 @@
           </p>
         </div>
 
-        <!-- Offset DHT11 + trạng thái áp dụng -->
-        <div class="space-y-5">
-          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <h2 class="flex items-center gap-2 text-sm font-bold sm:text-base"><i data-lucide="sliders-horizontal" class="h-4 w-4 text-emerald-500"></i>Bù trừ sai số DHT11</h2>
-            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Đối chiếu với thiết bị tham chiếu rồi nhập hệ số hiệu chỉnh</p>
-
-            <div class="mt-4 grid gap-3 sm:grid-cols-3">
-              <label class="block">
-                <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Nhiệt độ (°C)</span>
-                <input id="offsetTemp" type="number" step="0.1" value="0" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800" />
-              </label>
-              <label class="block">
-                <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Độ ẩm (%)</span>
-                <input id="offsetHum" type="number" step="0.1" value="0" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800" />
-              </label>
-              <label class="block">
-                <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Áp suất (hPa)</span>
-                <input id="offsetPressure" type="number" step="0.1" value="0" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800" />
-              </label>
-            </div>
-            <button id="saveOffsets" type="button" class="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700">
-              <i data-lucide="save" class="h-4 w-4"></i>Lưu hệ số bù trừ
-            </button>
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-bold">Trạng thái áp dụng xuống ESP32</h2>
+            <span id="calBadge" class="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-400">CHƯA CÓ</span>
           </div>
-
-          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h2 class="text-sm font-bold">Trạng thái áp dụng xuống ESP32</h2>
-              <span id="calBadge" class="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-400">CHƯA CÓ</span>
-            </div>
-            <p id="calRevision" class="mt-2 text-xs text-slate-500 dark:text-slate-400">Revision: —</p>
-            <p class="mt-3 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-              Mỗi lần lưu, dashboard tăng <code>revision</code> và đặt <code>applyState = PENDING</code>. Firmware đọc thay đổi, ghi NVS rồi phản hồi <code>APPLIED</code>.
-            </p>
-          </div>
+          <p id="calRevision" class="mt-2 text-xs text-slate-500 dark:text-slate-400">Revision: —</p>
+          <p class="mt-3 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+            Mỗi lần lưu, dashboard tăng <code>revision</code> và đặt <code>applyState = PENDING</code>. Firmware đọc thay đổi, ghi NVS rồi phản hồi <code>APPLIED</code>.
+          </p>
         </div>
       </div>
     </section>
@@ -418,7 +345,6 @@
         </div>
 
         <div class="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[11px] text-slate-500 dark:text-slate-400">
-          <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-orange-500"></span>Nhiệt độ · field1 (°C, trục trái)</span>
           <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-emerald-500"></span>Độ ẩm đất · field4 (%, trục trái)</span>
           <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-amber-400"></span>Ánh sáng · field5 (lux, trục phải)</span>
         </div>
@@ -670,11 +596,8 @@
       state.data = {
         soil: num(first(tele.soil?.moisturePct, tele.soilMoisture, tele.soil, tele.soilPct)),
         soilRaw: num(first(tele.soil?.rawAdc, tele.soilRawAdc, tele.soilRaw)),
-        temp: num(first(tele.air?.tempC, tele.temperature, tele.temp)),
-        hum: num(first(tele.air?.humPct, tele.humidity, tele.hum)),
-        pressure: num(first(tele.air?.pressureHpa, tele.pressure)),
         lux: num(first(tele.light?.lux, tele.lux, tele.luxLux)),
-        faultMask: num(first(tele.quality?.faultMask, tele.faultMask)), /* bit0=DHT11 bit1=BH1750 */
+        faultMask: num(first(tele.quality?.faultMask, tele.faultMask)), /* bit1=BH1750 */
         // Một số firmware cũ gửi epoch giây (10 chữ số) → quy đổi về mili-giây
         lastSeen: (() => {
           const t = num(first(status.lastSeen, status.last_seen, rootStatus.last_seen, tele.ts));
@@ -683,7 +606,6 @@
         rssi: num(first(status.rssiDbm, status.rssi, rootStatus.rssi)),
         mode: normMode(first(control.mode, status.mode, dev.config?.controlMode, aiCfg.controlMode)),
         fan: toBool(first(actual.fan, rootAct.fan, rootRelays.fan)),
-        grow: toBool(first(actual.growLight, actual.grow, rootAct.growLight, rootRelays.grow)),
         pump: toBool(first(actual.pump, rootAct.pump, rootRelays.pump)),
         cal: { ...rootCal, ...dev.calibration },
         season: normSeason(first(dev.config?.season, aiCfg.season)),
@@ -723,43 +645,27 @@
 
     const SENSOR_META = {
       soil: { digits: 1, alert: (v) => v < 30 || v > 85 },
-      temp: { digits: 1, alert: (v) => v < 15 || v > 35 },
-      hum: { digits: 1, alert: (v) => v < 40 || v > 88 },
-      pressure: { digits: 0, alert: (v) => v < 980 || v > 1040 },
       lux: { digits: 0, alert: (v) => v < 2000 }
     };
 
     function renderSensors() {
       const d = state.data;
       const fm = Number.isFinite(d.faultMask) ? d.faultMask : 0;
-      /* Hardware fault theo firmware main.c:
-         bit0=1 DHT11 (nhiệt/ẩm không khí) ; bit1=2 BH1750 (lux) */
-      const dhtValid = d.temp !== null && d.temp > 0 && d.hum !== null && d.hum > 0;
-      const dhtFault = ((fm & 1) !== 0) || !dhtValid;
-      const hidden = {
-        temp: dhtFault,
-        hum: dhtFault,
-        pressure: dhtFault,
-        lux: ((fm & 2) !== 0)
-      };
 
       Object.entries(SENSOR_META).forEach(([key, meta]) => {
         const value = d[key];
-        const isHidden = hidden[key] === true;
-        const isUnsupported = key === 'pressure' && value === 0;   /* DHT11 không đo áp suất */
-        const isAlert = !isHidden && !isUnsupported && value !== null && meta.alert(value);
-        $(`v-${key}`).textContent = isUnsupported ? '—' : fmt(value, meta.digits);
+        const isDisconnected = key === 'lux' && ((fm & 2) !== 0);
+        const isAlert = !isDisconnected && value !== null && meta.alert(value);
+        $(`v-${key}`).textContent = fmt(value, meta.digits);
         const badge = $(`badge-${key}`);
-        badge.textContent = isHidden ? '—' : (isUnsupported ? 'Không hỗ trợ' : (value === null ? '—' : (isAlert ? 'Cảnh báo' : 'Bình thường')));
-        badge.className = 'rounded-full px-2 py-0.5 text-[10px] font-semibold ' + (isAlert
+        badge.textContent = isDisconnected ? 'Mất kết nối' : (value === null ? '—' : (isAlert ? 'Cảnh báo' : 'Bình thường'));
+        badge.className = 'rounded-full px-2 py-0.5 text-[10px] font-semibold ' + (isAlert || isDisconnected
           ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
           : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300');
         const card = $(`card-${key}`);
-        card.className = 'rounded-2xl border bg-white p-4 shadow-sm transition-colors ' + (isAlert
+        card.className = 'rounded-2xl border bg-white p-4 shadow-sm transition-colors ' + (isAlert || isDisconnected
           ? 'border-rose-400 dark:border-rose-700 ring-1 ring-rose-200 dark:ring-rose-900'
           : 'border-slate-200 dark:border-slate-800');
-        /* chỉ hiển thị thẻ cảm biến đang hoạt động */
-        card.style.display = isHidden ? 'none' : '';
       });
 
       /* --- Độ ẩm đất GPIO34: nếu % = 0 nhưng rawAdc hợp lệ thì hiện raw để biết cảm biến đang đọc sống --- */
@@ -773,18 +679,6 @@
                   (soilUncal ? `<span class="opacity-70"> · cảm biến đang đọc, cần hiệu chuẩn</span>` : ``);
       }
       $('s-soil').innerHTML = soilSub;
-
-      /* Khu vực thu gọn "Mất kết nối cảm biến" ở cuối, thay vì hiện 0.0 cảnh báo đỏ ở lưới chính */
-      const sf = $('sensorFaults');
-      if (sf) {
-        const list = [];
-        if (dhtFault) list.push('DHT11 (Nhiệt độ · Ẩm không khí)');
-        if (hidden.lux) list.push('BH1750 (Ánh sáng)');
-        sf.classList.toggle('hidden', list.length === 0);
-        sf.innerHTML = list.length === 0 ? '' :
-          `<details><summary class="cursor-pointer font-semibold">Mất kết nối cảm biến (${list.length})</summary>` +
-          `<ul class="mt-1 list-disc space-y-0.5 pl-5">${list.map(x => `<li>${x}</li>`).join('')}</ul></details>`;
-      }
     }
 
     /* ============================================================
@@ -798,19 +692,8 @@
           ? `AI bật bơm do độ ẩm đất ${fmt(d.soil, 1)}% < ngưỡng ${seasonLabel}.`
           : `AI giữ bơm tắt (độ ẩm ${fmt(d.soil, 1)}%); nghỉ tối thiểu 30s để nước ngấm.`;
       }
-      if (key === 'fan') {
-        return on
-          ? `AI bật quạt do nhiệt ${fmt(d.temp, 1)}°C / ẩm ${fmt(d.hum, 1)}% vượt ngưỡng.`
-          : 'AI giữ quạt tắt khi nhiệt độ và độ ẩm còn ổn.';
-      }
-      const stageLabels = {
-        SEEDLING: 'nảy mầm', VEGETATIVE: 'sinh trưởng',
-        FLOWERING: 'ra hoa', FRUITING: 'ra trái'
-      };
-      const stageText = stageLabels[d.stage] || String(d.stage || 'sinh trưởng').toLowerCase();
-      return on
-        ? `AI bật đèn do ánh sáng ${fmt(d.lux, 0)} lux < ngưỡng giai đoạn "${stageText}".`
-        : 'AI tắt đèn vì ánh sáng tự nhiên đã đủ.';
+      if (key === 'fan') return String((d.aiReason && d.aiReason.fan) || (on ? 'Quạt đang chạy.' : 'Quạt đang tắt.'));
+      return '';
     }
 
     function renderRelays() {
@@ -825,7 +708,7 @@
         ? 'bg-white text-amber-700 shadow-sm dark:bg-slate-700 dark:text-amber-300'
         : 'text-slate-500 hover:text-slate-700 dark:text-slate-400');
 
-      const labels = { fan: 'Quạt', grow: 'Đèn grow', pump: 'Bơm nước' };
+      const labels = { fan: 'Quạt', pump: 'Bơm nước' };
       Object.keys(labels).forEach((key) => {
         const on = state.relayOverride[key] !== undefined ? state.relayOverride[key] : d[key];
         const badge = $(`relay-${key}-state`);
@@ -879,12 +762,6 @@
           : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400');
       $('calRevision').textContent = `Revision: ${cal.revision === undefined ? '—' : cal.revision}` +
         (applyState.appliedAt ? ` · APPLIED lúc ${new Date(Number(applyState.appliedAt)).toLocaleString('vi-VN')}` : '');
-
-      const bme = cal.bme || {};
-      [['offsetTemp', bme.tempOffsetC], ['offsetHum', bme.humOffsetPct], ['offsetPressure', bme.pressureOffsetHpa]]
-        .forEach(([id, value]) => {
-          if (document.activeElement !== $(id) && value !== undefined) $(id).value = value;
-        });
     }
 
     function renderAll() {
@@ -920,7 +797,7 @@
     async function setRelay(key, on) {
       state.relayOverride[key] = on;
       renderRelays();
-      const aliases = key === 'grow' ? ['growLight', 'grow', 'light'] : [key];
+      const aliases = [key];
       const paths = {};
       aliases.forEach((alias) => {
         paths[`${ROOT}/actuators/desired/${alias}`] = on;
@@ -970,7 +847,7 @@
 
     $('modeAuto').addEventListener('click', () => setMode('AUTO'));
     $('modeManual').addEventListener('click', () => setMode('MANUAL'));
-    ['fan', 'grow', 'pump'].forEach((key) => {
+    ['fan', 'pump'].forEach((key) => {
       $(`btn-${key}`).addEventListener('click', () => {
         const current = state.relayOverride[key] !== undefined ? state.relayOverride[key] : state.data[key];
         setRelay(key, !current);
@@ -987,12 +864,6 @@
       if (state.data.soilRaw === null) { toast('Chưa có Raw ADC từ ESP32, không thể lưu điểm ướt.', 'error'); return; }
       saveCalibration({ 'soil/waterValue': Math.round(state.data.soilRaw) });
     });
-    $('saveOffsets').addEventListener('click', () => saveCalibration({
-      'bme/tempOffsetC': Number($('offsetTemp').value) || 0,
-      'bme/humOffsetPct': Number($('offsetHum').value) || 0,
-      'bme/pressureOffsetHpa': Number($('offsetPressure').value) || 0
-    }));
-
     /* ============================================================
        9. CHART.JS + THINGSPEAK
        ============================================================ */
@@ -1020,7 +891,6 @@
         data: {
           labels: [],
           datasets: [
-            { label: 'Nhiệt độ (°C)', data: [], borderColor: '#f97316', backgroundColor: '#f97316', yAxisID: 'y', tension: 0.35, pointRadius: 0, borderWidth: 2, hidden: false },
             { label: 'Độ ẩm đất (%)', data: [], borderColor: '#22c55e', backgroundColor: '#22c55e', yAxisID: 'y', tension: 0.35, pointRadius: 0, borderWidth: 2 },
             { label: 'Ánh sáng (lux)', data: [], borderColor: '#fbbf24', backgroundColor: '#fbbf24', yAxisID: 'y1', tension: 0.35, pointRadius: 0, borderWidth: 2 }
           ]
@@ -1035,7 +905,7 @@
           },
           scales: {
             x: { ticks: { color: c.tick, maxTicksLimit: 10 }, grid: { color: c.grid } },
-            y: { position: 'left', ticks: { color: c.tick }, grid: { color: c.grid }, title: { display: true, text: '°C / %', color: c.tick } },
+            y: { position: 'left', ticks: { color: c.tick }, grid: { color: c.grid }, title: { display: true, text: '%', color: c.tick } },
             y1: { position: 'right', ticks: { color: c.tick }, grid: { drawOnChartArea: false }, title: { display: true, text: 'lux', color: c.tick } }
           }
         }
@@ -1071,24 +941,15 @@
         const labels = feeds.map((f) => new Date(f.created_at).toLocaleString('vi-VN', withDay
           ? { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }
           : { hour: '2-digit', minute: '2-digit' }));
-        const series = [1, 4, 5].map((field) => feeds.map((f) => {
+        const series = [4, 5].map((field) => feeds.map((f) => {
           const v = Number(f[`field${field}`]);
           return Number.isFinite(v) && f[`field${field}`] !== null && f[`field${field}`] !== '' ? v : null;
         }));
         state.chart.data.labels = labels;
         state.chart.data.datasets.forEach((ds, i) => { ds.data = series[i]; });
-        /* Ẩn đường Nhiệt độ nếu DHT11 lỗi (faultMask & 1) hoặc toàn bộ chuỗi = 0,
-         * chỉ hiện các cảm biến đang hoạt động thật (Độ ẩm đất % + Ánh sáng lux). */
-        const tempSeries = series[0];
-        const fm = Number.isFinite(state.data.faultMask) ? state.data.faultMask : 0;
-        const dhtFault = (fm & 1) !== 0;
-        const tempAllZero = tempSeries.length > 0 && tempSeries.every(v => v === 0 || v === null);
-        const hideTemp = dhtFault || tempAllZero;
-        if (state.chart.data.datasets[0]) state.chart.data.datasets[0].hidden = hideTemp;
         state.chart.update('none');
         $('historyEmpty').classList.add('hidden');
-        const hiddenNote = hideTemp ? ' · đã ẩn Nhiệt độ (DHT11 lỗi/chuỗi=0)' : '';
-        $('historyStatus').textContent = `Đã tải ${feeds.length} mẫu · cập nhật lúc ${new Date().toLocaleTimeString('vi-VN')}${hiddenNote}`;
+        $('historyStatus').textContent = `Đã tải ${feeds.length} mẫu · cập nhật lúc ${new Date().toLocaleTimeString('vi-VN')}`;
       } catch (err) {
         $('historyStatus').textContent = `Lỗi tải dữ liệu: ${err.message || err}`;
         $('historyEmpty').classList.remove('hidden');
